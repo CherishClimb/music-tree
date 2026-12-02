@@ -212,3 +212,16 @@ remaining count to the renderer. New profiles retain the 16-leaf baseline, and
 the original leaf award rules, artwork, animations and stage layout are unchanged.
 No new lifecycle work, settings, manual leaf rewards, Story or creature behavior
 is added in this phase.
+
+## Imminent-loss nibbler (TREE-RENDER-FIX-001)
+
+The leaf-nibbler is a read-only warning. `isLeafLossImminent`
+(`src/domain/leafLossWarning.ts`) calls the unchanged `calculateLeafPunishment`
+with the ledger's child and start date, all practice records, the holidays and
+the local date reconciliation uses. It is true only when a ledger exists, today
+is not a holiday and the current block has two missed days, so the next missed
+day would apply a loss. Practice today resets it, holidays neither count nor
+reset it, and it is false before the start date and after a block is applied.
+The Child view and the Growth Story show the nibbler (`watching`) only then; the
+inactivity glow dimming is unchanged. Nothing is written and the Parent view is
+unchanged.

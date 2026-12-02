@@ -71,14 +71,20 @@ describe('C-R1-b engine fidelity (T10)', () => {
     expect(loss).toBe(calculateLeafPunishmentLoss(day135.visibleLeaves).actualLoss)
     expect(loss).toBe(5)
     expect(day136.visibleLeaves).toBe(day135.visibleLeaves - loss)
-    // The engine's nibbler, 4 days after the day-132 practice.
-    expect(day136.visualTree.creatureState).toBe('watching')
+    // TREE-RENDER-FIX-001: the nibbler shows only while the loss is imminent
+    // (two missed days on day 135) and is gone once the loss is applied.
+    expect(day135.visualTree.creatureState).toBe('watching')
+    expect(day136.visualTree.creatureState).toBe('hidden')
+  })
+
+  it('the nibbler appears in no other beat', () => {
+    expect(scenes.flat().filter((frame) => frame.visualTree.creatureState !== 'hidden').map((frame) => frame.day)).toEqual([135])
   })
 
   it('scene 6: holiday days rest the tree and cost nothing; the holiday is excluded from stage days', () => {
     expect(day141.holidayToday).toBe(true)
     expect(day141.holidayDates).toEqual(HOLIDAY_DAYS.map((day) => session.dateOf(day)))
-    expect(day141.visualTree.creatureState).not.toBe('watching')
+    expect(day141.visualTree.creatureState).toBe('hidden')
     expect(day143.appliedLoss - day136.appliedLoss).toBe(0)
     expect(day143.missedDates).toEqual(day136.missedDates)
     // Stage 4 entered on day 123: 20 calendar days to day 143, minus 3 holiday days.

@@ -43,8 +43,7 @@ export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '' }: Tr
             <ellipse cx="-8" cy="1" rx="8" ry="14" transform="rotate(-38 -8 1)" />
             <ellipse cx="8" cy="1" rx="8" ry="14" transform="rotate(38 8 1)" />
             <ellipse cx="0" cy="-7" rx="8" ry="14" />
-            <circle cx="0" cy="4" r="9" className="leaf-cluster-count-disc" />
-            <text x="0" y="7" textAnchor="middle" className="leaf-cluster-count">{cluster.representedLeafCount}</text>
+            {/* No visible number (TREE-RENDER-FIX-001 cycle 2); the total stays in data-leaf-count. */}
           </g>
           </>}
         </g>

@@ -12,6 +12,7 @@ import { TREE_STAGE_BLUEPRINTS, type TreeStage } from '../domain/treeStageBluepr
 import { CHILD_AVATARS } from '../domain/avatarOptions'
 import { AvatarIllustration } from '../components/profile/AvatarIllustration'
 import { deriveInactivityTreeState } from '../domain/treeInactivity'
+import { isLeafLossImminent } from '../domain/leafLossWarning'
 import { selectLatestParentNote } from '../domain/parentNote'
 import type { HomeworkItem, PracticeRecord, TreeState } from '../domain/types'
 import { isVacationDay } from '../domain/vacation'
@@ -45,10 +46,21 @@ export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homew
   const [storyOpen, setStoryOpen] = useState(false)
   const closeStory = useCallback(() => setStoryOpen(false), [])
   const leafState = suppliedLeafState ?? repository.getLeafState(today)
+  // Read-only: the nibbler appears only when the existing leaf-loss rule would
+  // remove leaves after the next missed day, on the date reconciliation uses.
+  const leafPunishmentLedger = repository.getLeafPunishmentLedger()
+  const leafLossImminent = isLeafLossImminent({
+    ledger: leafPunishmentLedger,
+    practiceRecords: practice,
+    vacationPeriods,
+    currentDate: suppliedToday ?? (leafPunishmentLedger ? localCalendarDate(undefined, leafPunishmentLedger.timeZone) : today),
+  })
   const visualTreeState = useMemo(() => {
     const treeWithVisibleLeaves = { ...treeState, leafCount: leafState.visibleLeafCount }
-    return vacationToday ? treeWithVisibleLeaves : deriveInactivityTreeState(treeWithVisibleLeaves, today)
-  }, [treeState, leafState.visibleLeafCount, today, vacationToday])
+    // Inactivity keeps only its temporary glow dimming; it no longer shows the nibbler.
+    const dimmedTree = vacationToday ? treeWithVisibleLeaves : deriveInactivityTreeState(treeWithVisibleLeaves, today)
+    return { ...dimmedTree, creatureState: leafLossImminent ? 'watching' as const : 'hidden' as const }
+  }, [treeState, leafState.visibleLeafCount, today, vacationToday, leafLossImminent])
   const todayRecords = practice.filter((record) => record.date === today)
   const todayWater = selectDailyWater(practice, profile.id, today)
   const currentHealth = replayHealth({ practiceRecords: practice, lessonEvaluations, currentDate: today, vacationPeriods }).currentHealth

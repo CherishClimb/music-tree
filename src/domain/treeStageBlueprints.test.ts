@@ -92,3 +92,29 @@ describe('tree stage structural growth', () => {
     })
   })
 })
+
+// TREE-RENDER-FIX-001 (D4b): C0 stem vectors (x - attachmentX, y - attachmentY)
+// of the slots moved onto their own branch. The move keeps each stem's length
+// and direction; ids, branch assignment and stage slot lists are unchanged.
+const MOVED_SLOT_STEMS: Record<string, [number, number]> = {
+  leaf_slot_18: [11, 10], leaf_slot_20: [-11, -15], leaf_slot_24: [-13, 13], leaf_slot_26: [12, 13], leaf_slot_27: [12, -5],
+  leaf_slot_030: [-11, -13], leaf_slot_032: [11, -11], leaf_slot_034: [-10, -14], leaf_slot_036: [9, -9], leaf_slot_042: [-11, -13],
+  leaf_slot_043: [-10, -14], leaf_slot_044: [10, -6], leaf_slot_051: [-11, -15], leaf_slot_053: [10, -13], leaf_slot_054: [-3, -7],
+  leaf_slot_055: [-11, -16], leaf_slot_056: [11, -15],
+}
+
+describe('fixed leaf slot attachments (TREE-RENDER-FIX-001)', () => {
+  it('keeps the stem of every moved slot and leaves hidden-branch slots alone', () => {
+    const slots = new Map(TREE_LEAF_SLOTS.map((slot) => [slot.id, slot]))
+    expect(TREE_LEAF_SLOTS).toHaveLength(64)
+    for (const [id, [dx, dy]] of Object.entries(MOVED_SLOT_STEMS)) {
+      const slot = slots.get(id)!
+      expect([slot.x - slot.attachmentX, slot.y - slot.attachmentY], id).toEqual([dx, dy])
+    }
+    const hidden = TREE_LEAF_SLOTS.filter((slot) => TREE_BRANCHES.find((branch) => branch.id === slot.branchId)?.visible === false)
+    expect(hidden.map((slot) => [slot.id, slot.x, slot.y, slot.attachmentX, slot.attachmentY])).toEqual([
+      ['leaf_slot_049', 39, 282, 50, 291], ['leaf_slot_050', 361, 270, 350, 281], ['leaf_slot_061', 29, 155, 40, 169],
+      ['leaf_slot_062', 369, 151, 357, 166], ['leaf_slot_063', 137, 49, 145, 35], ['leaf_slot_064', 266, 48, 258, 34],
+    ])
+  })
+})

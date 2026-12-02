@@ -20,15 +20,15 @@ Task `MUSIC-TREE-M1-3-R1-IMPL-001`. It implements the accepted plan [M1-3-R1-PLA
 
 ## The story
 
-It opens **paused on Scene 1**. A dashed label, “Pretend story · day N · nothing is saved”, and “Scene n of 7” stay visible throughout. Under the scene sit a one-line caption, a facts line (stage, leaves, fruits, friends) and four requirement chips (days, practice days, lessons, pieces). The scene uses the existing `MusicTree`, `TreeStageTransition` and `CreatureIllustration` with the existing classes. No artwork, audio, font or dependency was added.
+It opens **paused on Scene 1**. A dashed label, “Pretend story · day N · nothing is saved”, and “Scene n of 7” stay visible throughout. Under the scene sit a one-line caption, a facts line (stage, leaves, finished pieces, friends) and four requirement chips (days, practice days, lessons, pieces). The scene uses the existing `MusicTree`, `TreeStageTransition` and `CreatureIllustration` with the existing classes. No artwork, audio, font or dependency was added.
 
 | # | Pretend days | Caption (EN source) | Engine evidence |
 | --- | --- | --- | --- |
 | 1 | 1 | Every Music Tree starts small. | Stage 1, 16 leaves, no friend |
 | 2 | 1, 8, 18 | Practice waters the tree … / Leaves keep growing … / Practice alone isn't enough … | Water 3/3; leaves 17 → 29; still Stage 1 (Days 17/30, Lessons 0/4, Pieces 0/8) |
 | 3 | 19, 41, 78 | A music friend has arrived! / … Stage 2! / Stage 3! | First friend at 30 leaves; stage snapshots 1→2 and 2→3 |
-| 4 | 123, 124, 125 | Stage 4! Every finished piece becomes a fruit. / Your family can add a reward fruit. / A surprise: {reward}! | 30 fruits from pieces; family reward `available` → `claimed` |
-| 5 | 135, 136 | 3 days without practice … / The tree lost 5 leaves. (“3 missed days → up to 5 leaves.”) | Ledger block of days 133–135; loss = applied-loss delta = `calculateLeafPunishmentLoss(…).actualLoss`; nibbler `watching` |
+| 4 | 123, 124, 125 | Stage 4! Finished pieces grow fruit on the tree. / Your family can add a reward fruit. / A surprise: {reward}! | 30 finished pieces (`fruitCount` 30); the tree draws only its 6 fixed Stage 4 fruit slots, with no numbered overflow fruit; family reward `available` → `claimed` |
+| 5 | 135, 136 | 3 days without practice … / The tree lost 5 leaves. (“3 missed days → up to 5 leaves.”) | Ledger block of days 133–135; loss = applied-loss delta = `calculateLeafPunishmentLoss(…).actualLoss`; nibbler `watching` on day 135 (loss imminent), hidden on day 136 after the loss is applied |
 | 6 | 141, 143 | On holiday the tree rests. / No leaves were lost. Practice starts again. | Holiday days 140–142; applied-loss delta 0 |
 | 7 | 160, 179 | More practice, lessons and pieces… / Stage 5: Grand Memory Tree! | Snapshot 4→5; every Stage 4 requirement met |
 

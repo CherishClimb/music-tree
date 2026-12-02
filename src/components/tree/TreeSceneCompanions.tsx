@@ -48,16 +48,6 @@ export function TreeSceneCompanions({ stage, avatarId = 'ice_princess', creature
         <g className="lucy-magic"><circle cx="-34" cy="-10" r="2" /><path d="M-40 -18 l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" /></g>
       </g>
 
-      {stage >= 3 && <g className="guardian-cat" transform="translate(112 395)">
-        <path className="companion-shadow" d="M-28 13 Q0 22 31 13" />
-        <path className="cat-tail" d="M17 5 Q38 2 28 -17" />
-        <ellipse cx="0" cy="2" rx="18" ry="14" />
-        <path d="M-14 -8 L-16 -24 L-5 -15 Q0 -18 6 -15 L17 -24 L14 -7 Z" />
-        <circle cx="-6" cy="-8" r="2" /><circle cx="7" cy="-8" r="2" />
-        <path className="cat-smile" d="M-2 -2 Q1 1 4 -2" />
-        <path className="cat-star" d="M0 3 l2.5 5 5.5.8-4 4 .9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-4 5.5-.8z" />
-      </g>}
-
       {stage >= 2 && <g className="snow-buddy" transform="translate(307 390)">
         <path className="companion-shadow" d="M-27 18 Q0 25 28 18" />
         <circle cy="3" r="17" /><circle cy="-20" r="12" />

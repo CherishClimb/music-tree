@@ -19,7 +19,8 @@ describe('tree overflow content', () => {
       const leafCount = capacity + 24 + overflow
       const leafPlan = createLeafRenderPlan(stage, leafCount)
       const leaves = renderToStaticMarkup(<svg><TreeLeaves stage={stage} leafCount={leafCount} /></svg>)
-      expect(badgeCounts(leaves, 'leaf-cluster-count')).toEqual(leafPlan.clusters.filter((cluster) => cluster.representedLeafCount > 1).map((cluster) => cluster.representedLeafCount))
+      // TREE-RENDER-FIX-001 cycle 2: bunches show no visible number; totals stay in the plan.
+      expect(badgeCounts(leaves, 'leaf-cluster-count')).toEqual([])
       expect((leaves.match(/class="leaf-silhouette"/g) ?? []).length).toBe(leafPlan.leaves.length + leafPlan.clusters.filter((cluster) => cluster.representedLeafCount === 1).length)
       expect(leafPlan.representedLeafCount).toBe(leafCount)
 
@@ -29,7 +30,8 @@ describe('tree overflow content', () => {
       expect(badgeCounts(fruits, 'music-fruit-count')).toEqual(fruitPlan.clusters.filter((cluster) => cluster.representedFruitCount > 1).map((cluster) => cluster.representedFruitCount))
       expect((fruits.match(/class="fruit-hit-target"/g) ?? []).length).toBe(fruitPlan.fruits.length + fruitPlan.clusters.length)
       // Stage 2 retains earned fruit in storage without displaying polygon fruit nodes.
-      expect(fruitPlan.representedFruitCount).toBe(stage === 2 ? 0 : fruitCount)
+      // TREE-RENDER-FIX-001 (D3): fruit beyond the fixed slots stays in saved progress, undrawn.
+      expect(fruitPlan.representedFruitCount).toBe(Math.min(fruitCount, fruitCapacity))
     }
   })
 

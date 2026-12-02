@@ -8,6 +8,7 @@ import { createLocalRepository, type LocalRepository } from '../data/localReposi
 import { selectVisibleCreatures, type CreatureSlot } from '../domain/creatures/creatureCollection'
 import type { CreatureId } from '../domain/creatures/creatureCatalog'
 import { LEAF_PUNISHMENT_INTERVAL, LEAF_PUNISHMENT_LOSS } from '../domain/leafPunishment'
+import { isLeafLossImminent } from '../domain/leafLossWarning'
 import { localCalendarDate } from '../domain/localCalendarDate'
 import type { ParentReward } from '../domain/parentReward'
 import type { StageRequirement } from '../domain/stageProgressionEngine'
@@ -157,7 +158,7 @@ export type SceneFrame = {
   day: number
   date: string
   stage: TreeStage
-  /** The tree as the Child view draws it: visible leaves, plus inactivity unless today is a holiday. */
+  /** The tree as the Child view draws it: visible leaves, inactivity dimming unless today is a holiday, and the nibbler only when a leaf loss is imminent. */
   visualTree: TreeState
   visibleLeaves: number
   water: number
@@ -187,6 +188,8 @@ export function captureFrame(session: StorySession): SceneFrame {
   const collection = repository.getCreatureCollection()
   const arrival = selectVisibleCreatures(collection).find((owned) => owned.newlyUnlocked)
   const ledger = repository.getLeafPunishmentLedger()
+  const dimmedTree = holidayToday ? withLeaves : deriveInactivityTreeState(withLeaves, today)
+  const leafLossImminent = isLeafLossImminent({ ledger, practiceRecords: repository.getPracticeRecords(), vacationPeriods: vacations, currentDate: today })
   const holidayDates = vacations.filter((period) => !period.cancelledAt).flatMap((period) => {
     const dates: string[] = []
     for (let date = period.startDate; date <= period.endDate; date = addDays(date, 1)) dates.push(date)
@@ -196,7 +199,7 @@ export function captureFrame(session: StorySession): SceneFrame {
     day: session.day(),
     date: today,
     stage: Math.min(5, Math.max(1, treeState.stage)) as TreeStage,
-    visualTree: holidayToday ? withLeaves : deriveInactivityTreeState(withLeaves, today),
+    visualTree: { ...dimmedTree, creatureState: leafLossImminent ? 'watching' : 'hidden' },
     visibleLeaves: leafState.visibleLeafCount,
     water: repository.getDailyWater(today),
     fruitCount: treeState.fruitCount,
