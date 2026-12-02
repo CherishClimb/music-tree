@@ -6,9 +6,11 @@ type TreeLeavesProps = {
   stage: TreeStage
   leafCount: number
   onLeafSelect?: (slotId: string) => void
+  // MusicTree's optional SVG namespace, applied to every leaf gradient.
+  idPrefix?: string
 }
 
-export function TreeLeaves({ stage, leafCount, onLeafSelect }: TreeLeavesProps) {
+export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '' }: TreeLeavesProps) {
   const plan = createLeafRenderPlan(stage, leafCount)
 
   return (
@@ -27,13 +29,14 @@ export function TreeLeaves({ stage, leafCount, onLeafSelect }: TreeLeavesProps) 
           attachmentX={slot.attachmentX}
           attachmentY={slot.attachmentY}
           onSelect={plan.clusters.length === 0 && index === plan.leaves.length - 1 ? onLeafSelect : undefined}
+          idPrefix={idPrefix}
         />
       ))}
       {plan.clusters.map((cluster) => (
         <g key={cluster.id} className={`leaf-overflow-cluster leaf-cluster-${cluster.color}`} data-cluster-id={cluster.id} data-branch={cluster.branchId} data-leaf-count={cluster.representedLeafCount}>
           {/* A singleton is still a crystal leaf, not a numbered group. */}
           {cluster.representedLeafCount === 1 ? (
-            <MusicLeaf {...cluster} slotId={cluster.id} variant={cluster.color} size="medium" />
+            <MusicLeaf {...cluster} slotId={cluster.id} variant={cluster.color} size="medium" idPrefix={idPrefix} />
           ) : <>
           <path d={`M${cluster.attachmentX} ${cluster.attachmentY} L${cluster.x} ${cluster.y}`} className="leaf-twig" />
           <g transform={`translate(${cluster.x} ${cluster.y}) rotate(${cluster.rotation})`}>

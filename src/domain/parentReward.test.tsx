@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ParentRewardFruits } from '../components/tree/ParentRewardFruits'
 import { ChildPage } from '../pages/ChildPage'
+import { RepositoryProvider } from '../data/RepositoryProvider'
+import { createMemoryStorage } from '../storage/scopedStorage'
 import { createDemoState, createLocalRepository, STORAGE_KEY } from '../data/localRepository'
 import { createInitialTreeState } from './treeGrowthEngine'
 import { REWARD_FRUIT_SLOTS, SUPPORTED_REWARD_FRUIT_TYPES, rewardFruitPosition, selectRewardFruitSlot, type ParentReward } from './parentReward'
@@ -40,7 +42,7 @@ describe('Parent Reward Fruit interaction', () => {
 
   it('renders the selected fruit on ChildPage with available glow state and reward content', () => {
     const reward: ParentReward = { id: 'reward', childId: 'child_001', title: 'Choose tonight’s story', fruitType: 'apple', status: 'available', grantedAt: 'now', fruitSlotId: 'reward-slot-1' }
-    const markup = renderToStaticMarkup(<ChildPage treeState={createInitialTreeState()} practiceRecords={[]} homeworkItems={[]} parentRewards={[reward]} />)
+    const markup = renderToStaticMarkup(<RepositoryProvider storage={createMemoryStorage()}><ChildPage treeState={createInitialTreeState()} practiceRecords={[]} homeworkItems={[]} parentRewards={[reward]} /></RepositoryProvider>)
     expect(markup).toContain('apple reward: Choose tonight’s story. available')
     expect(markup).toContain('parent-reward-fruit apple available')
     expect(markup).toContain('data-fruit-slot="reward-slot-1"')

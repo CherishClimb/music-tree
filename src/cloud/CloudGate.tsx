@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { localRepository, STORAGE_KEY } from '../data/localRepository'
-import { CLOUD_CACHE_OWNER_KEY, type CacheStorage } from '../data/cloudLocalCache'
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useRepository } from '../data/RepositoryProvider'
 import { createCloudSync, initialCloudSyncView } from '../data/cloudSync'
+import { isRelevantExternalChange } from '../data/cloudLocalCache'
 import { createCloudMusicTreeRepository, type CloudMusicTreeRepository } from '../data/cloudMusicTreeRepository'
 import { supabase } from '../lib/supabase'
+import type { ScopedStorage } from '../storage/scopedStorage'
+import { LogoutGuardContext } from '../auth/AuthGate'
 import './cloud.css'
 
 function downloadBackup(json: string, name: string) {
@@ -16,28 +18,43 @@ function downloadBackup(json: string, name: string) {
 }
 
 export function CloudGate({
-  userId, children, cloud, repository = localRepository, storage,
+  userId, children, cloud, scope, legacyPresent = false, onOwnershipContradiction,
 }: {
   userId: string
   children: ReactNode
   cloud?: CloudMusicTreeRepository
-  repository?: typeof localRepository
-  storage?: CacheStorage
+  // This account's scoped storage: cache, safety copies and owner marker.
+  scope: ScopedStorage
+  // Unprefixed pre-M1.1 data exists on this browser. Presence only; never read.
+  legacyPresent?: boolean
+  onOwnershipContradiction: () => void
 }) {
+  const repository = useRepository()
+  const logoutGuard = useContext(LogoutGuardContext)
   const [view, setView] = useState(initialCloudSyncView)
   const controller = useRef<ReturnType<typeof createCloudSync> | null>(null)
+  const contradiction = useRef(onOwnershipContradiction)
+  useEffect(() => { contradiction.current = onOwnershipContradiction }, [onOwnershipContradiction])
+
+  useEffect(() => logoutGuard?.register(() => {
+    const current = controller.current?.getView()
+    return Boolean(current && ((current.phase === 'ready' && current.saveStatus !== 'saved') || current.phase === 'conflict'))
+  }), [logoutGuard])
 
   useEffect(() => {
     const abort = new AbortController()
     const sync = createCloudSync({
-      userId, repository, storage: storage ?? window.localStorage,
+      userId, repository, storage: scope,
       cloud: cloud ?? createCloudMusicTreeRepository(supabase!, abort.signal),
       onChange: setView,
+      onOwnershipContradiction: () => contradiction.current(),
     })
     controller.current = sync
     void sync.start()
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEY || event.key === CLOUD_CACHE_OWNER_KEY || event.key === null) sync.pauseForExternalChange()
+      // Only this account's data (snapshot, positions, marker, ...) or a full
+      // clear. Other scopes, legacy keys and safety-copy bookkeeping are ignored.
+      if (isRelevantExternalChange(scope, event.key)) sync.pauseForExternalChange({ storageCleared: event.key === null })
     }
     const onOnline = () => {
       if (sync.getView().phase === 'ready' && sync.getView().saveStatus === 'offline') void sync.retry()
@@ -60,7 +77,7 @@ export function CloudGate({
       window.removeEventListener('beforeunload', onBeforeUnload)
       controller.current = null
     }
-  }, [cloud, repository, storage, userId])
+  }, [cloud, repository, scope, userId])
 
   const exportLocal = () => {
     const json = controller.current?.exportLocal()
@@ -83,12 +100,10 @@ export function CloudGate({
       {view.phase === 'migration' ? <>
         <p>No cloud Music Tree exists yet. This device has an existing Music Tree.</p>
         <p>Only continue if this is the tree you want to use with the signed-in account. Local data may belong to another or an unknown account.</p>
-        {view.localOwner && view.localOwner !== userId && <p role="alert">This local copy was previously used by a different account.</p>}
         <button className="cloud-primary" type="button" onClick={() => void controller.current?.useLocal()}>Use this device's existing Music Tree</button>
       </> : view.phase === 'empty' ? <>
-        <p>No cloud Music Tree exists yet.</p>
-        <p>If you already use Music Tree on another device, open that device first and sign in there to move your existing tree to the cloud.</p>
-        <p>Only create a new tree if you have no existing Music Tree to move.</p>
+        <p>No cloud Music Tree exists yet for this account.</p>
+        {legacyPresent && <p>Earlier Music Tree data on this browser is kept unchanged. It is not attached to any account automatically.</p>}
         <button type="button" onClick={() => void controller.current?.createNew()}>Create a new Music Tree</button>
       </> : <p role="alert">{view.message}</p>}
       {(view.phase === 'migration' || view.phase === 'empty') &&

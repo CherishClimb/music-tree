@@ -497,7 +497,7 @@ h1, h2, p, ul {
 }
 
 .tree-trunk-silhouette {
-  fill: url(#trunkCrystal);
+  fill: var(--mt-trunk-fill, url(#trunkCrystal));
   stroke: rgba(111, 79, 76, 0.48);
   stroke-width: 1.35;
   stroke-linejoin: round;
@@ -530,7 +530,7 @@ h1, h2, p, ul {
 .mature-wood-glow {
   stroke: rgba(255, 226, 229, 0.68);
   stroke-width: 5;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .mature-wood-engraving {
@@ -541,14 +541,14 @@ h1, h2, p, ul {
 .root-rune {
   stroke: rgba(242, 205, 223, 0.74);
   stroke-width: 2.4;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .stage-five-trunk-magic circle {
   fill: #f7ddec;
   stroke: #9c7188;
   stroke-width: 1.2;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .final-crown-halo {
@@ -569,14 +569,14 @@ h1, h2, p, ul {
   fill: rgba(222, 202, 242, 0.72);
   stroke: rgba(255, 249, 255, 0.95);
   stroke-width: 1.5;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .crystal-music-crown circle {
   fill: #f4cfe0;
   stroke: white;
   stroke-width: 1;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .crystal-music-crown .crown-note,
@@ -599,7 +599,7 @@ h1, h2, p, ul {
   fill: rgba(255, 220, 232, 0.9);
   stroke: rgba(255, 252, 255, 0.98);
   stroke-width: 1.7;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .memory-charm > path:first-child {
@@ -624,11 +624,11 @@ h1, h2, p, ul {
   fill: #fbe5ef;
   stroke: white;
   stroke-width: 1;
-  filter: url(#memoryGlow);
+  filter: var(--mt-memory-glow, url(#memoryGlow));
 }
 
 .tree-branch-organic {
-  fill: url(#trunkCrystal);
+  fill: var(--mt-trunk-fill, url(#trunkCrystal));
   stroke: rgba(116, 82, 80, 0.42);
   stroke-width: 1;
   stroke-linejoin: round;
@@ -656,7 +656,7 @@ h1, h2, p, ul {
 .leaf-overflow-cluster ellipse {
   stroke: rgba(245, 253, 255, 0.92);
   stroke-width: 1.2;
-  filter: url(#leafGlow);
+  filter: var(--mt-leaf-glow, url(#leafGlow));
 }
 
 .leaf-cluster-blue ellipse { fill: #8ed4f4; }
@@ -684,7 +684,7 @@ h1, h2, p, ul {
 }
 
 .crystal-leaf {
-  filter: url(#leafGlow);
+  filter: var(--mt-leaf-glow, url(#leafGlow));
 }
 
 .leaf-silhouette {
@@ -1425,7 +1425,7 @@ h1, h2, p, ul {
 }
 
 .interactive-tree-item:focus-visible {
-  filter: url(#leafGlow) drop-shadow(0 0 5px #ffffff);
+  filter: var(--mt-leaf-glow, url(#leafGlow)) drop-shadow(0 0 5px #ffffff);
 }
 
 @media (max-width: 700px) {
@@ -2349,9 +2349,9 @@ summary:focus-visible,
 .parent-stage-progress li { display: flex; justify-content: space-between; gap: 1rem; }
 .parent-stage-progress strong { white-space: nowrap; }
 .parent-reward-fruit { cursor: pointer; transform-box: fill-box; transform-origin: center; transition: filter 180ms ease, opacity 180ms ease, transform 180ms ease; }
-.parent-reward-fruit.available { filter: url(#memoryGlow); animation: reward-fruit-breathe 2.8s ease-in-out infinite; }
+.parent-reward-fruit.available { filter: var(--mt-memory-glow, url(#memoryGlow)); animation: reward-fruit-breathe 2.8s ease-in-out infinite; }
 .parent-reward-fruit.claimed { filter: none; opacity: 0.82; }
-.parent-reward-fruit:focus { outline: none; filter: url(#memoryGlow); }
+.parent-reward-fruit:focus { outline: none; filter: var(--mt-memory-glow, url(#memoryGlow)); }
 .reward-fruit-body { stroke: rgba(106, 65, 83, 0.72); stroke-width: 1.5; }
 .reward-fruit-body.apple { fill: #e86f83; }
 .reward-fruit-body.pear { fill: #b8c86e; }

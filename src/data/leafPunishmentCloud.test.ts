@@ -29,7 +29,7 @@ async function harness() {
       return remote
     }),
   } satisfies CloudMusicTreeRepository
-  const sync = createCloudSync({ cloud, repository, storage, userId: 'owner', onChange: vi.fn() })
+  const sync = createCloudSync({ cloud, repository, storage, userId: 'owner', onChange: vi.fn(), onOwnershipContradiction: vi.fn() })
   await sync.start()
   repository.activateLeafPunishment()
   await settle()

@@ -1,13 +1,30 @@
 import { clearObservedRecovery, getObservedRecoveryUserId, hasObservedRecovery } from './recoverySession'
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { LoginScreen } from './LoginScreen'
+import { LoginScreen, type AuthEntryMode } from './LoginScreen'
 import { PasswordRecoveryScreen, type RecoveryState } from './PasswordRecoveryScreen'
 import { clearRecoveryLocation, markRecoveryView, readRecoveryCallback, RECOVERY_EVENT_WAIT_MS } from './passwordRecovery'
 import './auth.css'
 
-export function AuthGate({ children }: { children: ReactNode | ((user: User) => ReactNode) }) {
+export type LogoutGuard = { register: (check: () => boolean) => () => void }
+// The signed-in app registers whether it holds changes not yet saved to cloud.
+// eslint-disable-next-line react-refresh/only-export-components -- shared with CloudGate
+export const LogoutGuardContext = createContext<LogoutGuard | null>(null)
+export const UNSYNCED_LOGOUT_MESSAGE = 'Some changes are not saved to the cloud yet. They stay on this device for this account. Log out anyway?'
+
+type AuthGateProps = {
+  children: ReactNode | ((user: User) => ReactNode)
+  // M1.2 optional signed-out surface (Welcome / guest). Used only after
+  // recovery and session restoration have been evaluated, so a recovery
+  // callback/event or a stored session never shows it. Absent: LoginScreen.
+  // showSignUp opens the same LoginScreen in its existing sign-up mode.
+  renderSignedOut?: (showLogin: () => void, showSignUp: () => void) => ReactNode
+  // Rendered above LoginScreen when it was opened from renderSignedOut.
+  renderLoginReturn?: (returnToSignedOut: () => void) => ReactNode
+}
+
+export function AuthGate({ children, renderSignedOut, renderLoginReturn }: AuthGateProps) {
   const [initialCallback] = useState(() => readRecoveryCallback())
   const [recovery, setRecovery] = useState<RecoveryState>(() => ({
     kind: initialCallback.invalid ? 'invalid' : (initialCallback.requested || getObservedRecoveryUserId() !== null) ? 'waiting' : 'none',
@@ -23,6 +40,21 @@ export function AuthGate({ children }: { children: ReactNode | ((user: User) => 
   const [error, setError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
   const [requestNew, setRequestNew] = useState(false)
+  const [requestedMode, setRequestedMode] = useState<AuthEntryMode | null>(null)
+  const showLogin = useCallback(() => setRequestedMode('login'), [])
+  const showSignUp = useCallback(() => setRequestedMode('signup'), [])
+  const returnToSignedOut = useCallback(() => {
+    setRequestedMode(null)
+    setRequestNew(false)
+    setError('')
+  }, [])
+  const logoutChecks = useRef(new Set<() => boolean>())
+  const logoutGuard = useMemo<LogoutGuard>(() => ({
+    register: (check) => {
+      logoutChecks.current.add(check)
+      return () => { logoutChecks.current.delete(check) }
+    },
+  }), [])
 
   useEffect(() => {
     if (!supabase) return
@@ -51,6 +83,8 @@ export function AuthGate({ children }: { children: ReactNode | ((user: User) => 
         }
       }
       setSession(nextSession)
+      // A later sign-out returns to the signed-out surface, not the login form.
+      if (nextSession?.user) setRequestedMode(null)
       setError('')
       setLoading(false)
       setInitialized(true)
@@ -98,6 +132,8 @@ export function AuthGate({ children }: { children: ReactNode | ((user: User) => 
 
   const logout = async () => {
     if (!supabase) return
+    const unsynced = [...logoutChecks.current].some((check) => check())
+    if (unsynced && !window.confirm(UNSYNCED_LOGOUT_MESSAGE)) return
     setLoggingOut(true)
     setError('')
     try {
@@ -139,17 +175,31 @@ export function AuthGate({ children }: { children: ReactNode | ((user: User) => 
   }
 
   if (!supabase) {
-    return <main className="auth-screen"><section className="auth-card">
+    const notConfigured = <main className="auth-screen"><section className="auth-card">
       <h1>Music Tree</h1>
       <p role="alert">Sign-in is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then rebuild the app.</p>
     </section></main>
+    // Local guest entry needs no backend. A recovery callback still never shows it.
+    if (!renderSignedOut || recovery.kind !== 'none') return notConfigured
+    if (requestedMode === null) return <>{renderSignedOut(showLogin, showSignUp)}</>
+    return <>{renderLoginReturn?.(returnToSignedOut)}{notConfigured}</>
   }
+  // A recovery takes over the requested form. Leaving it shows today's log-in
+  // form (its "Back to log in"), never a forced sign-up mode.
+  if (recovery.kind !== 'none' && requestedMode === 'signup') setRequestedMode('login')
   if (recovery.kind !== 'none') return <PasswordRecoveryScreen client={supabase}
     recovery={recovery} exitError={error}
     onInvalid={() => changeRecovery({ kind: 'invalid' })}
     onPasswordUpdated={finishRecovery} onExit={exitRecovery} />
   if (loading) return <main className="auth-screen"><p role="status">Loading Music Tree...</p></main>
-  if (!session?.user) return <LoginScreen client={supabase} sessionError={error} initialRecoveryRequest={requestNew} />
+  if (!session?.user) {
+    // A restoration error or a new-link request after recovery keeps the login form.
+    const login = <LoginScreen client={supabase} sessionError={error} initialRecoveryRequest={requestNew}
+      initialMode={requestedMode === 'signup' && !requestNew && !error ? 'signup' : 'login'} />
+    if (!renderSignedOut) return login
+    if (requestedMode === null && !requestNew && !error) return <>{renderSignedOut(showLogin, showSignUp)}</>
+    return <>{renderLoginReturn?.(returnToSignedOut)}{login}</>
+  }
 
   return <>
     <div className="auth-account-bar" aria-label="Account">
@@ -159,6 +209,8 @@ export function AuthGate({ children }: { children: ReactNode | ((user: User) => 
       </button>
       {error && <p role="alert">{error}</p>}
     </div>
-    <Fragment key={session.user.id}>{typeof children === 'function' ? children(session.user) : children}</Fragment>
+    <LogoutGuardContext.Provider value={logoutGuard}>
+      <Fragment key={session.user.id}>{typeof children === 'function' ? children(session.user) : children}</Fragment>
+    </LogoutGuardContext.Provider>
   </>
 }

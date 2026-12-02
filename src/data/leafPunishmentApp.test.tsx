@@ -3,16 +3,15 @@ import { StrictMode } from 'react'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App'
+import MusicTreeApp from '../App'
 import { CloudGate } from '../cloud/CloudGate'
 import { CloudConflictError, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
-import { createFreshState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { RepositoryProvider } from './RepositoryProvider'
+import { createFreshState, createLocalRepository, STORAGE_KEY, type LocalRepository } from './localRepository'
 
-const injected = vi.hoisted(() => ({ repository: null as ReturnType<typeof createLocalRepository> | null }))
-vi.mock('./localRepository', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./localRepository')>()
-  return { ...original, get localRepository() { return injected.repository ?? original.localRepository } }
-})
+// The repository each test injects is provided to App per mount.
+const injected = { repository: null as LocalRepository | null }
+const App = () => <RepositoryProvider repository={injected.repository!}><MusicTreeApp /></RepositoryProvider>
 vi.mock('../lib/supabase', () => ({ supabase: null }))
 
 const clock = (instant: string) => vi.setSystemTime(new Date(instant))
@@ -70,7 +69,8 @@ describe('App punishment lifecycle integration', () => {
       createCloudState: vi.fn(),
       updateCloudState: conflict ? vi.fn().mockRejectedValue(new CloudConflictError()) : vi.fn().mockResolvedValue({ ...remote, updated_at: '2026-10-01T12:00:01Z' }),
     } satisfies CloudMusicTreeRepository
-    render(<CloudGate userId="owner" cloud={cloud} repository={repository} storage={storage}><App /></CloudGate>)
+    const scope = { ...storage, ownsPhysicalKey: (key: string | null) => key !== null, logicalKey: (key: string | null) => key }
+    render(<RepositoryProvider repository={repository}><CloudGate userId="owner" cloud={cloud} scope={scope} onOwnershipContradiction={vi.fn()}><MusicTreeApp /></CloudGate></RepositoryProvider>)
     await act(async () => {})
     expect(repository.getLeafPunishmentLedger()).toBeNull()
     expect(storage.setItem).not.toHaveBeenCalled()

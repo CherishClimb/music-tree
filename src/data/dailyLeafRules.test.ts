@@ -226,7 +226,7 @@ describe('final Water and permanent leaf rules', () => {
         return remote
       }),
     } satisfies CloudMusicTreeRepository
-    const sync = createCloudSync({ cloud, repository, storage, userId: 'owner-a', onChange: vi.fn() })
+    const sync = createCloudSync({ cloud, repository, storage, userId: 'owner-a', onChange: vi.fn(), onOwnershipContradiction: vi.fn() })
     await sync.start()
     repository.savePracticeRecord(input({ minutes: 3, improvement: 'breakthrough' }))
     await vi.advanceTimersByTimeAsync(0)

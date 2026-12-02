@@ -2,14 +2,17 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import App from '../App'
-import { createFreshState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import MusicTreeApp from '../App'
+import { RepositoryProvider } from './RepositoryProvider'
+import { createFreshState, createLocalRepository, STORAGE_KEY, type LocalRepository } from './localRepository'
 
-const injected = vi.hoisted(() => ({ repository: null as ReturnType<typeof createLocalRepository> | null }))
-vi.mock('./localRepository', async (importOriginal) => {
-  const original = await importOriginal<typeof import('./localRepository')>()
-  return { ...original, get localRepository() { return injected.repository ?? original.localRepository } }
-})
+// The repository each test injects is provided to App per mount.
+const injected = { repository: null as LocalRepository | null }
+const App = () => <RepositoryProvider repository={injected.repository!}><MusicTreeApp /></RepositoryProvider>
+
+// Each case renders the full App several times; under a loaded parallel run the
+// first case can exceed the 5 s default. Timing only; assertions are unchanged.
+vi.setConfig({ testTimeout: 20_000 })
 
 const clock = (day: string) => vi.setSystemTime(new Date(`${day}T12:00:00Z`))
 const practice = (date: string, minutes = 5) => ({ date, minutes, quality: 'normal' as const, achievements: [], customAchievement: '', improvement: 'none' as const, parentNote: '' })

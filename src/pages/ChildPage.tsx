@@ -6,7 +6,7 @@ import { TodayPracticeCard } from '../components/child/TodayPracticeCard'
 import { MusicTreeStory } from '../components/child/MusicTreeStory'
 import { MusicFriends } from '../components/creatures/MusicFriends'
 import { MusicTree } from '../components/tree/MusicTree'
-import { localRepository } from '../data/localRepository'
+import { useRepository } from '../data/RepositoryProvider'
 import { calculateStageProgress } from '../domain/childStageProgress'
 import { TREE_STAGE_BLUEPRINTS, type TreeStage } from '../domain/treeStageBlueprints'
 import { CHILD_AVATARS } from '../domain/avatarOptions'
@@ -21,27 +21,30 @@ import { selectDailyWater } from '../domain/water'
 import { replayHealth } from '../domain/health'
 import type { LeafState } from '../domain/leafGrowth'
 
-type ChildPageProps = { treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void }
+// `today` (M1.3): an optional simulated display date for the memory-only
+// tutorial. Omitted, the page uses the system's local date exactly as before.
+type ChildPageProps = { treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void; today?: string }
 
-export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange }: ChildPageProps = {}) {
-  const profile = useMemo(() => localRepository.getChildProfile(), [])
+export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange, today: suppliedToday }: ChildPageProps = {}) {
+  const repository = useRepository()
+  const profile = useMemo(() => repository.getChildProfile(), [repository])
   const avatar = CHILD_AVATARS.find((option) => option.id === profile.avatarId) ?? CHILD_AVATARS[0]
-  const treeState = suppliedTreeState ?? localRepository.getTreeState()
-  const practice = practiceRecords ?? localRepository.getPracticeRecords()
-  const homework = (homeworkItems ?? localRepository.getHomeworkItems()).filter((item) => item.status === 'active')
-  const lessonEvaluations = useMemo(() => localRepository.getLessonEvaluations(), [])
-  const learningCycles = useMemo(() => localRepository.getLearningCycles(), [])
-  const completedPieces = useMemo(() => localRepository.getCompletedPieces(), [])
-  const fruits = useMemo(() => localRepository.getSpecialFruits(), [])
-  const stageSnapshots = useMemo(() => localRepository.getStageEntrySnapshots(), [])
-  const vacationPeriods = useMemo(() => localRepository.getVacationPeriods(), [])
-  const parentRewards = suppliedParentRewards ?? localRepository.getParentRewards()
-  const today = localCalendarDate()
+  const treeState = suppliedTreeState ?? repository.getTreeState()
+  const practice = practiceRecords ?? repository.getPracticeRecords()
+  const homework = (homeworkItems ?? repository.getHomeworkItems()).filter((item) => item.status === 'active')
+  const lessonEvaluations = useMemo(() => repository.getLessonEvaluations(), [repository])
+  const learningCycles = useMemo(() => repository.getLearningCycles(), [repository])
+  const completedPieces = useMemo(() => repository.getCompletedPieces(), [repository])
+  const fruits = useMemo(() => repository.getSpecialFruits(), [repository])
+  const stageSnapshots = useMemo(() => repository.getStageEntrySnapshots(), [repository])
+  const vacationPeriods = useMemo(() => repository.getVacationPeriods(), [repository])
+  const parentRewards = suppliedParentRewards ?? repository.getParentRewards()
+  const today = suppliedToday ?? localCalendarDate()
   const vacationToday = isVacationDay(today, vacationPeriods)
   const [magicMessage, setMagicMessage] = useState(() => vacationToday ? `The Music Tree is resting while ${profile.displayName} is on holiday.` : selectLatestParentNote(practice, today))
   const [storyOpen, setStoryOpen] = useState(false)
   const closeStory = useCallback(() => setStoryOpen(false), [])
-  const leafState = suppliedLeafState ?? localRepository.getLeafState(today)
+  const leafState = suppliedLeafState ?? repository.getLeafState(today)
   const visualTreeState = useMemo(() => {
     const treeWithVisibleLeaves = { ...treeState, leafCount: leafState.visibleLeafCount }
     return vacationToday ? treeWithVisibleLeaves : deriveInactivityTreeState(treeWithVisibleLeaves, today)
@@ -60,15 +63,15 @@ export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homew
     learningCycles,
     lessonEvaluations,
     completedPieces,
-    concertRecords: localRepository.getConcerts(),
+    concertRecords: repository.getConcerts(),
     vacationPeriods,
   })
   const unopenedFruit = fruits.find((fruit) => fruit.status === 'unopened')
   const selectParentReward = (reward: ParentReward) => {
     setMagicMessage(reward.title)
     if (reward.status === 'claimed' || !window.confirm(`Pick this ${reward.fruitType} reward?\n\n${reward.title}`)) return
-    localRepository.claimParentReward(reward.id)
-    onParentRewardsChange?.(localRepository.getParentRewards())
+    repository.claimParentReward(reward.id)
+    onParentRewardsChange?.(repository.getParentRewards())
     setMagicMessage(`${reward.title} — picked and saved in your reward history.`)
   }
 
@@ -80,7 +83,7 @@ export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homew
         <section className="child-tree-scene" aria-label="Your magical Music Tree">
           <div className="child-tree-glow" />
           <button type="button" className="story-button" aria-haspopup="dialog" onClick={() => setStoryOpen(true)}><span aria-hidden="true">📖</span> Story</button>
-          <MusicFriends placementEnabled><MusicTree treeState={visualTreeState} stage={stage} childAvatarId={profile.avatarId} parentRewards={parentRewards} onParentRewardSelect={selectParentReward} onLeafSelect={() => setMagicMessage('A new crystal leaf is humming your song.')} onFlowerSelect={() => setMagicMessage('This flower bloomed from your careful practice.')} onFruitSelect={() => setMagicMessage('This fruit remembers a piece you completed.')} /></MusicFriends>
+          <MusicFriends repository={repository} placementEnabled><MusicTree treeState={visualTreeState} stage={stage} childAvatarId={profile.avatarId} parentRewards={parentRewards} onParentRewardSelect={selectParentReward} onLeafSelect={() => setMagicMessage('A new crystal leaf is humming your song.')} onFlowerSelect={() => setMagicMessage('This flower bloomed from your careful practice.')} onFruitSelect={() => setMagicMessage('This fruit remembers a piece you completed.')} /></MusicFriends>
           <p className="tree-whisper" role="status">{magicMessage}</p>
           {unopenedFruit && <button type="button" className="surprise-fruit-button" onClick={() => setMagicMessage('A surprise fruit is waiting to be opened with your family!')}>✦ Unopened surprise fruit</button>}
         </section>

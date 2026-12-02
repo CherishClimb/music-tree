@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { AvatarId, TreeState } from '../../domain/types'
 import { TREE_STAGE_BLUEPRINTS, type TreeStage } from '../../domain/treeStageBlueprints'
 import { TreeStructure } from './TreeStructure'
@@ -17,20 +18,34 @@ type MusicTreeProps = {
   childAvatarId?: AvatarId
   parentRewards?: ParentReward[]
   onParentRewardSelect?: (reward: ParentReward) => void
+  // Optional per-instance SVG namespace (M1.2-R1, shared with M1.3-R1 §9.2).
+  // Empty (the default) keeps today's markup byte-identical.
+  idPrefix?: string
 }
 
-export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect }: MusicTreeProps) {
+const ID_PREFIX_PATTERN = /^[a-z][a-z0-9-]*-$/
+
+export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect, idPrefix = '' }: MusicTreeProps) {
+  // All callers are internal, so an unsafe prefix is a programming error.
+  if (idPrefix !== '' && !ID_PREFIX_PATTERN.test(idPrefix)) throw new Error(`Invalid MusicTree idPrefix: ${idPrefix}`)
   const renderStage = stage ?? (Math.min(5, Math.max(1, treeState.stage)) as TreeStage)
   const blueprint = TREE_STAGE_BLUEPRINTS[renderStage]
   const transition = developerPreview && renderStage > 1
   const structureTransform = `translate(200 410) scale(${blueprint.structureScale.x} ${blueprint.structureScale.y}) translate(-200 -410)`
   const crownTransform = `translate(200 410) scale(${blueprint.crownScale.x / blueprint.structureScale.x} ${blueprint.crownScale.y / blueprint.structureScale.y}) translate(-200 -410)`
   const auraScale = renderStage === 1 ? 0.72 : blueprint.structureScale.x
+  // A prefixed tree owns its paint servers: index.css reads these properties
+  // and falls back to the unprefixed IDs, so unprefixed trees are unchanged.
+  const prefixedStyle = idPrefix ? {
+    '--mt-trunk-fill': `url(#${idPrefix}trunkCrystal)`,
+    '--mt-memory-glow': `url(#${idPrefix}memoryGlow)`,
+    '--mt-leaf-glow': `url(#${idPrefix}leafGlow)`,
+  } as CSSProperties : undefined
 
   return (
-    <svg viewBox="0 0 400 460" className="music-tree" role="img" aria-label={`Music tree stage ${renderStage}`}>
+    <svg viewBox="0 0 400 460" className="music-tree" role="img" aria-label={`Music tree stage ${renderStage}`} style={prefixedStyle}>
       <defs>
-        <linearGradient id="trunkCrystal" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={`${idPrefix}trunkCrystal`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="#795b52" />
           <stop offset="24%" stopColor="#9a746a" />
           <stop offset="48%" stopColor="#bc918c" />
@@ -38,22 +53,22 @@ export function MusicTree({ treeState, stage, developerPreview = false, onLeafSe
           <stop offset="82%" stopColor="#eadde4" />
           <stop offset="100%" stopColor="#8a665e" />
         </linearGradient>
-        <radialGradient id="treeAura">
+        <radialGradient id={`${idPrefix}treeAura`}>
           <stop offset="0%" stopColor="rgba(255,239,247,0.38)" />
           <stop offset="70%" stopColor="rgba(209,186,228,0.14)" />
           <stop offset="100%" stopColor="rgba(151,126,178,0)" />
         </radialGradient>
-        <filter id="leafGlow" x="-40%" y="-40%" width="180%" height="180%">
+        <filter id={`${idPrefix}leafGlow`} x="-40%" y="-40%" width="180%" height="180%">
           <feGaussianBlur stdDeviation="1.8" result="blur" />
           <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
-        <filter id="memoryGlow" x="-80%" y="-80%" width="260%" height="260%">
+        <filter id={`${idPrefix}memoryGlow`} x="-80%" y="-80%" width="260%" height="260%">
           <feGaussianBlur stdDeviation="4" result="memoryBlur" />
           <feMerge><feMergeNode in="memoryBlur" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
       </defs>
 
-      <ellipse cx="200" cy="258" rx={(145 + treeState.glowLevel * 8) * auraScale} ry={(165 + treeState.glowLevel * 8) * auraScale} fill="url(#treeAura)" opacity={0.42 + treeState.glowLevel * 0.07} />
+      <ellipse cx="200" cy="258" rx={(145 + treeState.glowLevel * 8) * auraScale} ry={(165 + treeState.glowLevel * 8) * auraScale} fill={`url(#${idPrefix}treeAura)`} opacity={0.42 + treeState.glowLevel * 0.07} />
       {renderStage === 5 && <>
         <ellipse className="stage-five-crown-aura" cx="200" cy="145" rx="154" ry="125" />
         <ellipse className="stage-five-trunk-aura" cx="200" cy="310" rx="50" ry="118" />
@@ -78,7 +93,7 @@ export function MusicTree({ treeState, stage, developerPreview = false, onLeafSe
 
       <g transform={structureTransform}>
         <TreeStructure stage={renderStage} flowerCount={treeState.flowerCount} fruitCount={treeState.fruitCount} crownTransform={crownTransform} onFlowerSelect={onFlowerSelect} onFruitSelect={onFruitSelect} />
-        <g transform={crownTransform}><TreeLeaves stage={renderStage} leafCount={treeState.leafCount} onLeafSelect={onLeafSelect} /></g>
+        <g transform={crownTransform}><TreeLeaves stage={renderStage} leafCount={treeState.leafCount} onLeafSelect={onLeafSelect} idPrefix={idPrefix} /></g>
         <g transform={crownTransform}><ParentRewardFruits rewards={parentRewards} onSelect={onParentRewardSelect} /></g>
       </g>
 

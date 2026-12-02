@@ -1,0 +1,177 @@
+/* S01 Welcome (M1.2-R1): a full-page winter scene in the existing palette.
+   The tree and music friends are the original runtime renderers
+   (WelcomeScene); the landscape around them is CSS only. No image file,
+   font or dependency. Every rule is scoped to .entry-screen or .entry-return,
+   so account screens are not restyled. */
+.entry-screen {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas: "bar" "intro" "scene" "actions";
+  justify-items: center;
+  overflow-x: clip;
+  color: #16314a;
+  background:
+    /* soft highlight behind the crown */
+    radial-gradient(ellipse 60% 34% at 50% 34%, rgba(255, 239, 247, 0.55), rgba(255, 239, 247, 0) 72%),
+    /* sparse snow dots in the existing sparkle color */
+    radial-gradient(circle at 8% 14%, rgba(255, 255, 255, 0.86) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 23% 38%, rgba(255, 255, 255, 0.86) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 37% 9%, rgba(255, 255, 255, 0.86) 0 2.2px, transparent 2.8px),
+    radial-gradient(circle at 64% 12%, rgba(255, 255, 255, 0.86) 0 1.8px, transparent 2.4px),
+    radial-gradient(circle at 79% 31%, rgba(255, 255, 255, 0.86) 0 2.4px, transparent 3px),
+    radial-gradient(circle at 93% 17%, rgba(255, 255, 255, 0.86) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 88% 54%, rgba(255, 255, 255, 0.86) 0 2px, transparent 2.6px),
+    radial-gradient(circle at 5% 61%, rgba(255, 255, 255, 0.86) 0 1.8px, transparent 2.4px),
+    linear-gradient(180deg, #dfeeff 0%, #b8d4ff 30%, #f5f0ff 100%);
+}
+
+.entry-screen :is(h1, p, label, button) { overflow-wrap: anywhere; }
+
+/* Content sits above the landscape bands of the scene. */
+.entry-bar, .entry-intro, .entry-actions { position: relative; z-index: 1; min-width: 0; }
+
+.entry-bar {
+  grid-area: bar;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 4px;
+}
+.entry-brand { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #1d426f; }
+.entry-language select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #9fb3c8;
+  border-radius: 999px;
+  background: #ffffffcc;
+  color: #16314a;
+}
+
+.entry-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.entry-intro {
+  grid-area: intro;
+  width: min(100%, 560px);
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 0;
+  text-align: center;
+}
+.entry-intro h1 { font-size: clamp(1.75rem, 6vw, 2.9rem); line-height: 1.12; letter-spacing: -0.03em; color: #18345a; }
+.entry-intro h1:focus { outline: none; }
+.entry-intro h1:focus-visible { outline: 3px solid #286358; outline-offset: 4px; border-radius: 6px; }
+.entry-lead { font-size: clamp(1rem, 3.6vw, 1.2rem); color: #214d72; }
+
+/* The illustration box. The original tree SVG keeps its own snowbanks; two
+   full-width bands behind it continue them across the page. */
+.entry-scene {
+  grid-area: scene;
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 560px);
+  aspect-ratio: 400 / 460;
+}
+.entry-scene::before,
+.entry-scene::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+/* Heights follow the tree SVG's distant (y≈330/460) and near (y≈385/460) banks. */
+.entry-scene::before { height: 29%; background: rgba(220, 235, 248, 0.42); border-radius: 46% 54% 0 0 / 34% 46% 0 0; }
+.entry-scene::after { height: 16.5%; background: rgba(246, 251, 255, 0.78); border-radius: 58% 42% 0 0 / 40% 30% 0 0; }
+.entry-scene-art { position: relative; width: 100%; }
+/* Clip only the drop shadow below the scene, so its banks meet the ground. */
+.entry-scene .music-tree { max-width: none; clip-path: inset(-80px -80px 0 -80px); }
+.entry-friend { position: absolute; width: clamp(46px, 17%, 96px); line-height: 0; }
+.entry-friend-upper-left { left: 3%; top: 15%; }
+.entry-friend-upper-right { right: 3%; top: 10%; }
+.entry-friend-lower-left { left: 6%; top: 50%; }
+.entry-friend-lower-right { right: 5%; top: 46%; }
+
+.entry-actions {
+  grid-area: actions;
+  align-self: stretch;
+  width: 100%;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 10px;
+  padding: 8px 16px 32px;
+  text-align: center;
+  /* The near snowbank continues as the ground under the actions. */
+  background: linear-gradient(180deg, #f0f6ff 0%, #f5f3ff 100%);
+}
+.entry-actions > * { width: min(100%, 420px); }
+
+.entry-screen button { min-height: 44px; padding: 10px 18px; border-radius: 999px; color: #16314a; }
+.entry-screen .entry-primary { border: 0; background: #286358; color: #fff; font-weight: 700; font-size: 1.05rem; box-shadow: 0 8px 20px #28635833; }
+.entry-screen .entry-primary:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.entry-screen .entry-secondary { border: 1px solid #9fb3c8; background: #ffffffd9; color: #1d426f; font-weight: 600; }
+.entry-screen .entry-text-button { width: auto; border: 0; background: transparent; padding: 10px 6px; color: #1d426f; text-decoration: underline; text-underline-offset: 3px; }
+
+.entry-support { font-weight: 600; color: #214d72; }
+.entry-storage-note { font-size: 0.85rem; color: #3d5a78; }
+.entry-alert { padding: 8px 12px; border-radius: 12px; background: #fdecee; color: #a22536; font-size: 0.95rem; text-align: left; }
+.entry-save-alert { display: grid; gap: 2px; }
+.entry-account { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; }
+
+.entry-return {
+  width: min(1200px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 12px 16px 0;
+}
+.entry-return button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid #7e94a8;
+  background: #fff;
+  color: #16314a;
+}
+
+:is(.entry-screen, .entry-return) :is(button, select):focus-visible { outline: 3px solid #286358; outline-offset: 3px; }
+
+@media (max-width: 480px) {
+  .entry-screen .entry-primary,
+  .entry-screen .entry-secondary { width: 100%; }
+}
+
+/* Wide screens (checked at 1280px): the tree is centered on the page and
+   rests on the ground; the words and actions sit in the left open space. */
+@media (min-width: 900px) {
+  .entry-screen {
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 560px) minmax(120px, 1fr);
+    grid-template-rows: auto 1fr 1fr;
+    grid-template-areas: "bar bar bar" "intro scene ." "actions scene .";
+    column-gap: 32px;
+    padding: 0 32px;
+  }
+  .entry-bar { padding: 16px 0 4px; }
+  .entry-scene { align-self: end; }
+  .entry-intro { align-self: end; justify-self: end; width: min(100%, 420px); padding: 0 0 20px; text-align: left; }
+  .entry-actions { align-self: start; justify-self: end; width: min(100%, 420px); justify-items: start; padding: 0 0 32px; text-align: left; background: none; }
+  .entry-actions > * { width: auto; max-width: 100%; }
+  .entry-screen .entry-primary { min-width: 240px; }
+  .entry-account { justify-content: flex-start; }
+}

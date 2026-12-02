@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import './App.css'
 import { MusicFriends } from './components/creatures/MusicFriends'
 import { MusicTree } from './components/tree/MusicTree'
-import { localRepository } from './data/localRepository'
+import { useRepository } from './data/RepositoryProvider'
 import { startLeafPunishmentLifecycle } from './data/leafPunishmentLifecycle'
 import { createInitialTreeState } from './domain/treeGrowthEngine'
 import { getPermissionsForRole } from './domain/permissions'
@@ -25,6 +25,7 @@ import { isCalendarDate, localCalendarDate } from './domain/localCalendarDate'
 import { countDailyPracticeRecords, MAX_DAILY_PRACTICE_RECORDS, selectDailyWater } from './domain/water'
 import type { LeafState } from './domain/leafGrowth'
 import { selectDeveloperPreviewStage } from './domain/developmentPreview'
+import { LANG_ATTRIBUTE, MESSAGES, type Locale } from './i18n/messages'
 
 const initialRole: AppRole = 'parent'
 
@@ -38,19 +39,30 @@ const defaultRewardName = 'Choose the family movie'
 const showParentRewardReminder = false
 // Temporarily hidden while the fruit reward experience is redesigned.
 const showSpecialFruitCard = false
-const punishmentSnapshot = () => JSON.stringify(localRepository.getLeafPunishmentLedger())
 
-function App() {
+// guestPanel (M1.2): the guest save-state and account notice, shown only in
+// the parent view. Absent for accounts, so the account app is unchanged.
+// homeNavigation (M1.2-R1): the guest "Back to Home" control in the shared
+// topbar (Parent, Child and Teacher views). Absent for accounts.
+type HomeNavigation = { label: string; onHome: () => void }
+// growthStoryLocale (M1.3-R1): the "How your tree grows" topbar control and
+// its memory-only story overlay. Absent: App renders exactly as before. The
+// story is lazy-loaded and receives only the locale and a close callback.
+const GrowthStoryOverlay = lazy(() => import('./tutorial/GrowthStoryOverlay'))
+
+function App({ guestPanel, homeNavigation, growthStoryLocale }: { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale } = {}) {
+  const repository = useRepository()
+  const punishmentSnapshot = useCallback(() => JSON.stringify(repository.getLeafPunishmentLedger()), [repository])
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
   // The snapshot is read-only; lifecycle mutations run in the effect below.
-  useSyncExternalStore(localRepository.subscribeToPersistence, punishmentSnapshot, punishmentSnapshot)
+  useSyncExternalStore(repository.subscribeToPersistence, punishmentSnapshot, punishmentSnapshot)
   const [role, setRole] = useState<AppRole>(initialRole)
   const [treeState, setTreeState] = useState<TreeState>(() => ({
     ...createInitialTreeState(),
-    ...localRepository.getTreeState(),
+    ...repository.getTreeState(),
   }))
-  const [records, setRecords] = useState<PracticeRecord[]>(() => localRepository.getPracticeRecords())
-  const [, setMessage] = useState<string>(localRepository.getTreeState().message)
+  const [records, setRecords] = useState<PracticeRecord[]>(() => repository.getPracticeRecords())
+  const [, setMessage] = useState<string>(repository.getTreeState().message)
   const [minutes, setMinutes] = useState<number>(15)
   const [quality, setQuality] = useState<PracticeRecord['quality']>('focused')
   const [achievement, setAchievement] = useState<string>('assigned_section')
@@ -59,38 +71,53 @@ function App() {
   const [note, setNote] = useState('')
   const [practiceFormMessage, setPracticeFormMessage] = useState('')
   const [practiceDate, setPracticeDate] = useState(() => localCalendarDate())
-  const [rewards, setRewards] = useState<FamilyReward[]>(() => localRepository.getRewards())
+  const [rewards, setRewards] = useState<FamilyReward[]>(() => repository.getRewards())
   const [rewardName, setRewardName] = useState('')
   const [rewardFruitType, setRewardFruitType] = useState<RewardFruitType>('apple')
   const [rewardFormMessage, setRewardFormMessage] = useState('')
-  const [parentRewards, setParentRewards] = useState<ParentReward[]>(() => localRepository.getParentRewards())
-  const [fruitHistory, setFruitHistory] = useState<SpecialFruit[]>(() => localRepository.getSpecialFruits())
+  const [parentRewards, setParentRewards] = useState<ParentReward[]>(() => repository.getParentRewards())
+  const [fruitHistory, setFruitHistory] = useState<SpecialFruit[]>(() => repository.getSpecialFruits())
   const [openedRewardName, setOpenedRewardName] = useState<string | null>(null)
   const [developerPreviewEnabled, setDeveloperPreviewEnabled] = useState(false)
   const [previewStage, setPreviewStage] = useState<TreeStage>(1)
-  const [homeworkItems, setHomeworkItems] = useState<HomeworkItem[]>(() => localRepository.getHomeworkItems())
+  const [homeworkItems, setHomeworkItems] = useState<HomeworkItem[]>(() => repository.getHomeworkItems())
   const [homeworkTitle, setHomeworkTitle] = useState('')
   const [homeworkSection, setHomeworkSection] = useState('')
   const [homeworkInstruction, setHomeworkInstruction] = useState('')
   const [homeworkType, setHomeworkType] = useState<HomeworkItemType>('piece')
   const [editingHomeworkId, setEditingHomeworkId] = useState<string | null>(null)
   const [homeworkError, setHomeworkError] = useState('')
-  const [repositoryWarning, setRepositoryWarning] = useState(() => localRepository.getLoadWarning())
-  const [childProfile, setChildProfile] = useState(() => localRepository.getChildProfile())
-  const [profileName, setProfileName] = useState(() => localRepository.getChildProfile().displayName)
-  const [profileAvatar, setProfileAvatar] = useState(() => localRepository.getChildProfile().avatarId)
+  const [repositoryWarning, setRepositoryWarning] = useState(() => repository.getLoadWarning())
+  const [childProfile, setChildProfile] = useState(() => repository.getChildProfile())
+  const [profileName, setProfileName] = useState(() => repository.getChildProfile().displayName)
+  const [profileAvatar, setProfileAvatar] = useState(() => repository.getChildProfile().avatarId)
   const [profileMessage, setProfileMessage] = useState('')
-  const [rewardReminders, setRewardReminders] = useState(() => localRepository.getRewardReminders())
+  const [rewardReminders, setRewardReminders] = useState(() => repository.getRewardReminders())
   const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>([])
-  const [leafRewardConfig, setLeafRewardConfig] = useState(() => localRepository.getLeafRewardConfig())
+  const [leafRewardConfig, setLeafRewardConfig] = useState(() => repository.getLeafRewardConfig())
   const [settingsOpen, setSettingsOpen] = useState(false)
   const settingsButtonRef = useRef<HTMLButtonElement>(null)
   const settingsDialogRef = useRef<HTMLDialogElement>(null)
   const settingsCloseButtonRef = useRef<HTMLButtonElement>(null)
   const settingsWasOpen = useRef(false)
+  // The overlay leaves this App, its repository, drafts and role mounted.
+  const [growthStoryOpen, setGrowthStoryOpen] = useState(false)
+  const growthStoryButtonRef = useRef<HTMLButtonElement>(null)
+  const growthStoryClosedByUser = useRef(false)
+  // Stable, so background re-renders never re-run the overlay's effects.
+  const closeGrowthStory = useCallback(() => { growthStoryClosedByUser.current = true; setGrowthStoryOpen(false) }, [])
+  // Focus returns only after an explicit close, once the overlay's cleanup has
+  // removed inert. An unmount of this App (recovery, logout, account switch,
+  // conflict, cross-tab pause) runs no close, so nothing stale is focused.
+  useEffect(() => {
+    if (growthStoryOpen || !growthStoryClosedByUser.current) return
+    growthStoryClosedByUser.current = false
+    const opener = growthStoryButtonRef.current
+    if (opener?.isConnected) opener.focus()
+  }, [growthStoryOpen])
 
-  useEffect(() => startLeafPunishmentLifecycle(localRepository,
-    (error) => setRepositoryWarning(error ?? localRepository.getLoadWarning())), [])
+  useEffect(() => startLeafPunishmentLifecycle(repository,
+    (error) => setRepositoryWarning(error ?? repository.getLoadWarning())), [repository])
 
   useEffect(() => {
     const dialog = settingsDialogRef.current
@@ -120,7 +147,7 @@ function App() {
   const developerToolsAvailable = import.meta.env.DEV
   const effectiveStage = selectDeveloperPreviewStage(treeState.stage as TreeStage, previewStage, developerToolsAvailable && developerPreviewEnabled)
   const currentLocalDate = localCalendarDate()
-  const currentLeafState: LeafState = localRepository.getLeafState(currentLocalDate)
+  const currentLeafState: LeafState = repository.getLeafState(currentLocalDate)
   const visibleTreeState = { ...treeState, leafCount: currentLeafState.visibleLeafCount }
   const selectedDateWater = selectDailyWater(records, childProfile.id, practiceDate)
   const selectedDatePracticeRecordCount = countDailyPracticeRecords(records, childProfile.id, practiceDate)
@@ -129,10 +156,10 @@ function App() {
 
   const handleSubmitPractice = () => {
     try {
-      const result = localRepository.savePracticeRecord({ date: practiceDate, minutes, quality, achievements: achievement ? [achievement] : [], customAchievement: achievement === 'other' ? customAchievement : '', improvement, parentNote: note })
-      setRecords(localRepository.getPracticeRecords())
+      const result = repository.savePracticeRecord({ date: practiceDate, minutes, quality, achievements: achievement ? [achievement] : [], customAchievement: achievement === 'other' ? customAchievement : '', improvement, parentNote: note })
+      setRecords(repository.getPracticeRecords())
       setTreeState(result.treeState)
-      setRewardReminders(localRepository.getRewardReminders())
+      setRewardReminders(repository.getRewardReminders())
       setMessage(result.message)
       setPracticeFormMessage(practiceDate === currentLocalDate ? 'Practice saved safely.' : `Practice saved for ${practiceDate}.`)
       setCustomAchievement('')
@@ -145,8 +172,8 @@ function App() {
 
   const grantParentReward = () => {
     try {
-      localRepository.grantParentReward(rewardName, rewardFruitType)
-      setParentRewards(localRepository.getParentRewards())
+      repository.grantParentReward(rewardName, rewardFruitType)
+      setParentRewards(repository.getParentRewards())
       setRewardName('')
       setMessage('A new reward fruit is glowing on the tree.')
       setRewardFormMessage('Reward fruit granted and ready on the Child tree.')
@@ -184,7 +211,7 @@ function App() {
 
     const nextFruits = [fruit, ...fruitHistory]
     setFruitHistory(nextFruits)
-    localRepository.saveSpecialFruits(nextFruits)
+    repository.saveSpecialFruits(nextFruits)
     setOpenedRewardName(`Your surprise is: ${selectedReward.name}!`)
     setMessage('A magical fruit has grown! Tap it to discover your surprise.')
   }
@@ -209,9 +236,9 @@ function App() {
   const saveHomeworkItem = () => {
     try {
       const values = { title: homeworkTitle, type: homeworkType, section: homeworkSection, instruction: homeworkInstruction }
-      if (editingHomeworkId) localRepository.updateHomeworkItem(editingHomeworkId, values)
-      else localRepository.addHomeworkItem(values)
-      setHomeworkItems(localRepository.getHomeworkItems())
+      if (editingHomeworkId) repository.updateHomeworkItem(editingHomeworkId, values)
+      else repository.addHomeworkItem(values)
+      setHomeworkItems(repository.getHomeworkItems())
       resetHomeworkForm()
     } catch (caught) {
       setHomeworkError(caught instanceof Error ? caught.message : 'Homework could not be saved.')
@@ -229,9 +256,9 @@ function App() {
 
   const deleteHomeworkItem = (item: HomeworkItem) => {
     if (!confirmHomeworkRemoval(item.title, window.confirm)) return
-    const result = localRepository.removeHomeworkItem(item.id)
+    const result = repository.removeHomeworkItem(item.id)
     if (result.status === 'deleted') {
-      setHomeworkItems(localRepository.getHomeworkItems())
+      setHomeworkItems(repository.getHomeworkItems())
       if (editingHomeworkId === item.id) resetHomeworkForm()
     } else {
       setHomeworkError(result.status === 'blocked_historical_reference' ? 'This homework is part of lesson history and cannot be deleted.' : 'That homework item was not found.')
@@ -239,39 +266,40 @@ function App() {
   }
 
   const refreshPersistedView = () => {
-    setTreeState(localRepository.getTreeState())
-    setRecords(localRepository.getPracticeRecords())
-    setRewards(localRepository.getRewards())
-    setFruitHistory(localRepository.getSpecialFruits())
-    setHomeworkItems(localRepository.getHomeworkItems())
-    setRewardReminders(localRepository.getRewardReminders())
-    setParentRewards(localRepository.getParentRewards())
-    setMessage(localRepository.getTreeState().message)
-    const profile = localRepository.getChildProfile()
+    setTreeState(repository.getTreeState())
+    setRecords(repository.getPracticeRecords())
+    setRewards(repository.getRewards())
+    setFruitHistory(repository.getSpecialFruits())
+    setHomeworkItems(repository.getHomeworkItems())
+    setRewardReminders(repository.getRewardReminders())
+    setParentRewards(repository.getParentRewards())
+    setMessage(repository.getTreeState().message)
+    const profile = repository.getChildProfile()
     setChildProfile(profile)
     setProfileName(profile.displayName)
     setProfileAvatar(profile.avatarId)
-    setLeafRewardConfig(localRepository.getLeafRewardConfig())
+    setLeafRewardConfig(repository.getLeafRewardConfig())
   }
 
   const saveLeafRewardConfig = (config: LeafRewardConfig) => {
-    setLeafRewardConfig(localRepository.updateLeafRewardConfig(config))
+    setLeafRewardConfig(repository.updateLeafRewardConfig(config))
   }
 
   const saveChildProfile = () => {
-    try { const profile = localRepository.updateChildProfile({ displayName: profileName, avatarId: profileAvatar }); setChildProfile(profile); setProfileMessage('Child profile saved.') }
+    try { const profile = repository.updateChildProfile({ displayName: profileName, avatarId: profileAvatar }); setChildProfile(profile); setProfileMessage('Child profile saved.') }
     catch (caught) { setProfileMessage(caught instanceof Error ? caught.message : 'Profile could not be saved.') }
   }
 
   const handleRewardReminder = (status: Extract<RewardReminderStatus, 'granted' | 'skipped'>) => {
     if (!pendingRewardReminder) return
-    localRepository.handleRewardReminder(pendingRewardReminder.id, status)
-    setRewardReminders(localRepository.getRewardReminders())
+    repository.handleRewardReminder(pendingRewardReminder.id, status)
+    setRewardReminders(repository.getRewardReminders())
   }
 
   return (
     <div className="app-shell">
       <header className="topbar">
+        {homeNavigation && <button type="button" className="app-home-button" onClick={homeNavigation.onHome}><span aria-hidden="true">← </span>{homeNavigation.label}</button>}
         <div>
           <p className="eyebrow">Music Tree</p>
           <h1>Magical winter practice</h1>
@@ -288,8 +316,14 @@ function App() {
             </button>
           ))}
         </div>
+        {growthStoryLocale && <button ref={growthStoryButtonRef} type="button" className="mini-button app-growth-story-button" lang={LANG_ATTRIBUTE[growthStoryLocale]}
+          aria-haspopup="dialog" onClick={() => setGrowthStoryOpen(true)}>{MESSAGES[growthStoryLocale].growthStoryOpen}</button>}
       </header>
+      {growthStoryLocale && growthStoryOpen && <Suspense fallback={null}>
+        <GrowthStoryOverlay locale={growthStoryLocale} context="app" onClose={closeGrowthStory} />
+      </Suspense>}
 
+      {role === 'parent' && guestPanel}
       {role === 'child' ? <ChildPage treeState={treeState} practiceRecords={records} homeworkItems={homeworkItems} parentRewards={parentRewards} leafState={currentLeafState} onParentRewardsChange={setParentRewards} /> : role === 'teacher' ? <TeacherPage /> : <main className="layout">
         <section className="tree-panel">
           <div className="tree-header parent-view-header">
@@ -329,7 +363,7 @@ function App() {
             )}
           </div>}
 
-          <MusicFriends><button type="button" className="tree-fruit-button" onClick={openFruit} aria-label="Open special fruit mystery reward">
+          <MusicFriends repository={repository}><button type="button" className="tree-fruit-button" onClick={openFruit} aria-label="Open special fruit mystery reward">
             <MusicTree treeState={visibleTreeState} stage={effectiveStage} developerPreview={developerToolsAvailable && developerPreviewEnabled} />
           </button></MusicFriends>
           <div className="tree-stats">
@@ -462,7 +496,7 @@ function App() {
                 {homeworkItems.filter((item) => item.status === 'active').map((item) => (
                   <li key={item.id}>
                     <div><strong>{item.title}</strong><small>{item.type} · {item.status}</small>{item.section && <span>{item.section}</span>}{item.instruction && <small>{item.instruction}</small>}</div>
-                    <div className="reward-actions"><button type="button" className="mini-button" onClick={() => editHomeworkItem(item)}>Edit</button>{localRepository.canRemoveHomeworkItem(item.id) && <button type="button" className="mini-button" onClick={() => deleteHomeworkItem(item)}>Delete</button>}</div>
+                    <div className="reward-actions"><button type="button" className="mini-button" onClick={() => editHomeworkItem(item)}>Edit</button>{repository.canRemoveHomeworkItem(item.id) && <button type="button" className="mini-button" onClick={() => deleteHomeworkItem(item)}>Delete</button>}</div>
                   </li>
                 ))}
               </ol>

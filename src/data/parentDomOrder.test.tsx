@@ -1,11 +1,13 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import App from '../App'
+import { RepositoryProvider } from './RepositoryProvider'
+import { createMemoryStorage } from '../storage/scopedStorage'
 import css from '../index.css?raw'
 
 describe('Parent semantic section order', () => {
   it('keeps primary controls on the page and settings-only controls in the dialog', () => {
-    const markup = renderToStaticMarkup(<App />)
+    const markup = renderToStaticMarkup(<RepositoryProvider storage={createMemoryStorage()}><App /></RepositoryProvider>)
     const sectionPosition = (id: string) => markup.indexOf(`data-parent-section="${id}"`)
     const primary = ['daily-practice', 'homework-editor', 'current-homework', 'reward-fruit', 'reward-progress'].map(sectionPosition)
     const dialogStart = markup.indexOf('id="parent-settings-dialog"')

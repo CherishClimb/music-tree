@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import App from '../../App'
+import { RepositoryProvider } from '../../data/RepositoryProvider'
 
 afterEach(() => {
   cleanup()
@@ -11,7 +12,7 @@ afterEach(() => {
 describe('Parent Settings dialog', () => {
   it('opens as a dialog, consolidates controls, retains drafts, and restores focus when closed', async () => {
     const user = userEvent.setup()
-    render(<App />)
+    render(<RepositoryProvider storage={localStorage}><App /></RepositoryProvider>)
 
     const toggle = screen.getByRole('button', { name: 'Settings' })
     const dialog = document.getElementById('parent-settings-dialog') as HTMLDialogElement
@@ -65,5 +66,7 @@ describe('Parent Settings dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }))
     expect(dialog.open).toBe(false)
     expect(document.activeElement).toBe(toggle)
-  }, 10_000)
+    // Timing only: this userEvent-heavy test takes ~5 s alone and needs headroom
+    // when the full suite runs files in parallel.
+  }, 30_000)
 })

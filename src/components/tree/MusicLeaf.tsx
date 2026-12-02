@@ -12,6 +12,8 @@ type MusicLeafProps = {
   attachmentX: number
   attachmentY: number
   onSelect?: (slotId: string) => void
+  // MusicTree's optional SVG namespace; empty keeps today's gradient ID.
+  idPrefix?: string
 }
 
 const variantColors: Record<LeafColor, { deep: string; mid: string; light: string }> = {
@@ -23,10 +25,10 @@ const variantColors: Record<LeafColor, { deep: string; mid: string; light: strin
 
 const sizeMap = { medium: 18.5, large: 23.5 } as const
 
-export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y, attachmentX, attachmentY, onSelect }: MusicLeafProps) {
+export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y, attachmentX, attachmentY, onSelect, idPrefix = '' }: MusicLeafProps) {
   const colors = variantColors[variant]
   const leafSize = sizeMap[size]
-  const gradientId = `leaf-gradient-${id}`
+  const gradientId = `${idPrefix}leaf-gradient-${id}`
   const engravedNote = ['leaf_slot_03', 'leaf_slot_08', 'leaf_slot_13'].includes(slotId)
 
   return (

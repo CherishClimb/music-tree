@@ -4,7 +4,7 @@ Implementation only: **do not deploy or migrate the phone until this change is r
 
 ## Architecture
 
-- `AuthGate` resolves Supabase Auth, then provides the authenticated user to a keyed `CloudGate`. The editable application mounts only after cloud resolution.
+- `AuthGate` resolves Supabase Auth, then provides the authenticated user to a keyed `CloudApp`. Since M1.1, `CloudApp` creates this account's scoped storage and runs the ownership check before a `RepositoryProvider` (one local repository per account mount) and `CloudGate` exist. The editable application mounts only after cloud resolution. See [local data isolation](local-data-isolation.md).
 - `cloudMusicTreeRepository.ts` is the Supabase table adapter. It reads one tree per owner and stores the complete existing `PersistedState` JSON. Both `schema_version` and the internal `state.version` remain 1.
 - `cloudState.ts` reuses the existing backup validator, checks snapshot structure, and compares local data with `createFreshState()`. Only default reward timestamps, the default reward-progress timestamp, and the optional initial-baseline marker are ignored for the fresh-state comparison. Unknown persisted changes count as meaningful.
 - `localRepository.ts` adds a notification after its existing successful persistence point and a validated snapshot hydration method that does not notify subscribers. No growth, stage, lesson, water, health, leaf, root, reward, or Fresh State rules change.
@@ -23,7 +23,7 @@ Implementation only: **do not deploy or migrate the phone until this change is r
 
 Confirmation rechecks cloud before writing. New tree IDs use the authenticated user's UUID as a deterministic primary key, so simultaneous first-device confirmations converge on one tree without a schema change. Previously existing tree IDs are reused. Initial states use INSERT, never UPSERT. A primary-key collision cannot overwrite a snapshot uploaded by another device. Multiple existing trees for one owner produce a load error rather than selecting one arbitrarily.
 
-Local data from an unknown or different account always needs the same explicit migration confirmation. Signing in alone never assigns that local data to the new account.
+"Local" above means this account's own scope (M1.1). Data from another account or from before M1.1 is never in that scope, is never offered for migration and is never uploaded. A scope whose owner marker names a different account is blocked before any repository is created (see [local data isolation](local-data-isolation.md)). Signing in alone never assigns local data to an account.
 
 ## Conflict and offline behavior
 
@@ -35,11 +35,11 @@ A failed save keeps changes locally and shows **Retry cloud save**. Reconnection
 
 Starting or refreshing the app requires a successful cloud lookup before editing. On refresh, cloud remains authoritative: unsynced local edits are archived before loading cloud, not automatically replayed. **Export previous local copy** can recover them for review; importing any backup is an explicit full replacement and still uses conditional cloud saving.
 
-Logout unsubscribes and discards in-memory pending work, aborts requests where possible, and leaves localStorage intact. An already accepted server request cannot be undone; late responses cannot update the next account's cache. Changes in another browser tab pause editing to avoid reusing stale in-memory data.
+Logout asks for confirmation when changes are not yet saved to the cloud (or a conflict is open); cancelling changes nothing. Logout unsubscribes and discards in-memory pending work, aborts requests where possible, and leaves browser storage intact. An already accepted server request cannot be undone; late responses cannot update the next account's cache. Changes in another browser tab to this account's scope (or a full storage clear) pause editing to avoid reusing stale in-memory data; other accounts' and legacy keys are ignored.
 
 ## Local safety copies
 
-The active cache stays at `music-tree:mvp:v1`. Before cloud replaces a different local snapshot, its exact JSON is saved under a new `music-tree:cloud-safety:v1:<uuid>` key. No previous safety key is deleted or reused. `music-tree:cloud-safety-latest:v1` points to the latest exportable safety copy, and `music-tree:cloud-owner:v1` records the cache's last cloud owner.
+Since M1.1 every key below is stored inside the account's scope, physically `music-tree:v2:account:<user-uuid>/<key>`; the unprefixed pre-M1.1 keys are left untouched and are no longer read for content. The active cache is the scoped `music-tree:mvp:v1`. Before cloud replaces a different, meaningful local snapshot, its exact JSON is saved under a new scoped `music-tree:cloud-safety:v1:<uuid>` key; an untouched Fresh State is not archived. No previous safety key is deleted or reused. `music-tree:cloud-safety-latest:v1` points to the latest exportable safety copy of this account, and `music-tree:cloud-owner:v1` records this scope's cloud owner.
 
 Safety copies consume browser storage. If a safety copy cannot be written (for example, storage quota is exhausted), hydration stops rather than discarding the old local snapshot. Export local data before manually managing browser storage. These copies are local recovery aids; they do not grant cloud access or bypass RLS.
 
@@ -59,6 +59,8 @@ Verify the existing RLS policies, not just that RLS is enabled:
 Supabase reference: [conditional updates and returning rows](https://supabase.com/docs/reference/javascript/update).
 
 ## Review and later phone migration
+
+> **Historical (pre-M1.1).** After an M1.1 release, “Use this device's existing Music Tree” no longer offers pre-M1.1 browser data, so the steps below work only on a build before M1.1. The pre-release evidence R1–R4 and the restore procedure are in [local data isolation](local-data-isolation.md).
 
 1. Review this implementation and validation results. Do not deploy yet.
 2. Before the later migration, use the phone's existing **Export complete backup** and retain that file.

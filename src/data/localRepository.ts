@@ -54,13 +54,13 @@ export type PersistedState = {
 }
 
 const today = () => localCalendarDate()
-const now = () => new Date().toISOString()
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T
 const makeId = (prefix: string) => `${prefix}_${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}_${Math.random().toString(36).slice(2)}`}`
 
 const practiceRecord = (id: string, date: string, minutes: number, quality: PracticeRecord['quality'], achievements: string[], improvement: PracticeRecord['improvement'], parentNote: string): PracticeRecord => ({ id, childId: 'child_001', date, minutes, quality, achievements, customAchievement: '', improvement, parentNote, createdAt: `${date}T12:00:00.000Z`, updatedAt: `${date}T12:00:00.000Z` })
 
-export const createFreshState = (): PersistedState => {
+// `date` is the fresh tree's reward-progress date; omitted, it is the system date as before.
+export const createFreshState = (date: string = today()): PersistedState => {
   const tree = createInitialTreeState()
   return {
     version: 1,
@@ -69,7 +69,7 @@ export const createFreshState = (): PersistedState => {
     creatureCollection: createCreatureCollection(INITIAL_EARNED_LEAF_COUNT),
     childProfile: { id: 'child_001', displayName: 'Lucy', avatarId: 'ice_princess' },
     practiceRecords: [], homeworkItems: [], teacherEvaluations: [], lessonEvaluations: [], completedPieces: [], concerts: [], rewards: clone(defaultRewards),
-    rewardProgress: { childId: 'child_001', rewardPracticeDates: [], rewardCompletedPieceIds: [], rewardHighestTeacherEvaluationIds: [], updatedAt: today() },
+    rewardProgress: { childId: 'child_001', rewardPracticeDates: [], rewardCompletedPieceIds: [], rewardHighestTeacherEvaluationIds: [], updatedAt: date },
     specialFruits: [], treeState: tree, stageEntrySnapshots: [], learningCycles: [], rewardReminders: [], vacationPeriods: [], rootAwards: [], parentRewards: [], leafGrowthEvents: [],
     migrationBaseEarnedLeafCount: INITIAL_EARNED_LEAF_COUNT, rewardReminderBaselineLeafCount: INITIAL_EARNED_LEAF_COUNT, initialLeafBaselineVersion: INITIAL_LEAF_BASELINE_VERSION,
   }
@@ -196,8 +196,20 @@ export const derivePracticeStats = (records: PracticeRecord[]) => {
   return { totalPracticeDays: dates.length, totalPracticeMinutes: records.reduce((sum, record) => sum + Math.max(0, record.minutes), 0), currentPracticeStreak: currentStreak, longestPracticeStreak: longest, lastPracticeDate: dates.at(-1) ?? null }
 }
 
-export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, creatureRandom: () => number = Math.random) => {
-  const today = () => localCalendarDate(new Date(), timeZone)
+/** The repository's source of the current time. */
+export type RepositoryClock = { now(): Date }
+const systemClock: RepositoryClock = { now: () => new Date() }
+
+// `clock` (M1.3) is optional: omitted, every time-dependent path reads the
+// system time exactly as before. A supplied clock (the memory-only tutorial)
+// drives every "now" and "today" inside this repository; global Date is never
+// patched or replaced.
+export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, creatureRandom: () => number = Math.random, clock?: RepositoryClock) => {
+  const time = clock ?? systemClock
+  const now = () => time.now().toISOString()
+  const today = () => localCalendarDate(time.now(), timeZone)
+  // Without a clock, the fresh-state date keeps its existing system-date default.
+  const freshState = () => clock ? createFreshState(today()) : createFreshState()
   let storedSnapshot: string | null | undefined
   const validatePracticeInput = (input: Pick<PracticeRecord, 'date' | 'minutes' | 'quality'>) => {
     if (!isCalendarDate(input.date)) throw new Error('Choose a valid practice date.')
@@ -214,8 +226,8 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
   const load = () => {
     let raw: string | null | undefined
     try { raw = storage?.getItem(STORAGE_KEY); storedSnapshot = raw }
-    catch (error) { loadWarning = storageUnavailableMessage; console.warn(storageUnavailableMessage, error); return createFreshState() }
-    if (raw === null || raw === undefined) { const defaults = createFreshState(); try { writeStorage(STORAGE_KEY, JSON.stringify(defaults)) } catch { /* warning is exposed through getLoadWarning */ } return defaults }
+    catch (error) { loadWarning = storageUnavailableMessage; console.warn(storageUnavailableMessage, error); return freshState() }
+    if (raw === null || raw === undefined) { const defaults = freshState(); try { writeStorage(STORAGE_KEY, JSON.stringify(defaults)) } catch { /* warning is exposed through getLoadWarning */ } return defaults }
     try {
       const parsed = withProfileDefaults(JSON.parse(raw))
       if (!isState(parsed)) throw new Error('Saved data failed validation.')
@@ -226,8 +238,8 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
       if (error instanceof LeafPunishmentDataError) throw error
       loadWarning = 'Saved Music Tree data could not be loaded. Safe demo data was restored.'
       console.warn(loadWarning, error)
-      try { writeStorage(`${STORAGE_KEY}:invalid:${Date.now()}`, raw) } catch (backupError) { console.warn('The invalid saved-data backup could not be written.', backupError) }
-      const defaults = createFreshState()
+      try { writeStorage(`${STORAGE_KEY}:invalid:${time.now().getTime()}`, raw) } catch (backupError) { console.warn('The invalid saved-data backup could not be written.', backupError) }
+      const defaults = freshState()
       try { writeStorage(STORAGE_KEY, JSON.stringify(defaults)) } catch { /* warning is exposed through getLoadWarning */ }
       return defaults
     }
@@ -265,9 +277,19 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
       throw new LeafPunishmentDataError('This snapshot would replace the existing leaf punishment activation. Export both copies and resolve the snapshot conflict explicitly.')
     }
   }
+  // History an explicit backup import could overwrite. Default rewards and the
+  // child profile are not history.
+  const HISTORY_KEYS = ['practiceRecords', 'homeworkItems', 'teacherEvaluations', 'lessonEvaluations', 'completedPieces', 'concerts', 'specialFruits', 'stageEntrySnapshots', 'learningCycles', 'rewardReminders', 'vacationPeriods', 'rootAwards', 'parentRewards', 'leafGrowthEvents'] as const
+  // M1.1 V13 unused-tree exemption (review-1 correction): an explicit, confirmed import
+  // may replace an activation only when this tree has nothing to protect (no
+  // history and no assessed punishment) and the backup carries its own valid
+  // ledger. Hydration, reload and any tree with history keep the full guard.
+  const canImportReplaceActivation = (incoming: PersistedState) =>
+    Boolean(incoming.leafPunishment) && (state.leafPunishment?.events.length ?? 0) === 0 &&
+    HISTORY_KEYS.every((key) => state[key].length === 0)
   const commitLeafPunishment = (ledger: LeafPunishmentLedger) => {
     // Compare the complete local snapshot before writing; do not overwrite a
-    // sequential stale-tab update. localStorage itself provides no atomic CAS.
+    // sequential stale-tab update. Browser storage itself provides no atomic CAS.
     if (storage && storage.getItem(STORAGE_KEY) !== storedSnapshot) throw new Error('Music Tree changed in another tab. Reload before reconciling leaf punishment.')
     if (JSON.stringify(state.leafPunishment) === JSON.stringify(ledger)) return clone(ledger)
     validateLeafPunishmentLedger(ledger, state.childProfile.id, permanentLeafCount(state))
@@ -332,7 +354,7 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
         assertPunishmentActivationCompatible(parseBackup(raw))
       }
       state = load(); creaturePositions = loadCreaturePositions(); syncStats(); syncLeafCount()
-    }, resetDemoData: () => { state = createDemoState(); creaturePositions = {}; storage?.removeItem(CREATURE_POSITIONS_STORAGE_KEY); syncStats(); syncLeafCount(); persist() }, clearStoredData: () => { storage?.removeItem(STORAGE_KEY); storage?.removeItem(CREATURE_POSITIONS_STORAGE_KEY); state = createFreshState(); creaturePositions = {}; persist() }, getLoadWarning: () => loadWarning,
+    }, resetDemoData: () => { state = createDemoState(); creaturePositions = {}; storage?.removeItem(CREATURE_POSITIONS_STORAGE_KEY); syncStats(); syncLeafCount(); persist() }, clearStoredData: () => { storage?.removeItem(STORAGE_KEY); storage?.removeItem(CREATURE_POSITIONS_STORAGE_KEY); state = freshState(); creaturePositions = {}; persist() }, getLoadWarning: () => loadWarning,
     // Explicit opt-in: migration and read selectors never start the clock.
     activateLeafPunishment: () => {
       if (state.leafPunishment) return commitLeafPunishment(state.leafPunishment)
@@ -367,7 +389,7 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
     exportBackupJson: () => JSON.stringify(state, null, 2),
     exportPracticeCsv: () => ['date,minutes,quality,achievements,improvement,parent note', ...[...state.practiceRecords].sort(comparePracticeRecords).map((record) => [record.date, record.minutes, record.quality, record.achievements.join('; '), record.improvement, record.parentNote].map(csvCell).join(','))].join('\r\n'),
     validateBackupJson: (json: string) => { parseBackup(json); return true },
-    restoreBackupJson: (json: string) => { const restored = clone(parseBackup(json)); assertPunishmentActivationCompatible(restored); const previous = state; state = restored; try { syncStats(); syncRewardReminders(); persist() } catch (error) { state = previous; throw error }; loadWarning = null; return clone(state) },
+    restoreBackupJson: (json: string) => { const restored = clone(parseBackup(json)); if (!canImportReplaceActivation(restored)) assertPunishmentActivationCompatible(restored); const previous = state; state = restored; try { syncStats(); syncRewardReminders(); persist() } catch (error) { state = previous; throw error }; loadWarning = null; return clone(state) },
     sendCreatureHome: (id: CreatureId) => saveCreatureVisit(sendCreatureHome(state.creatureCollection, id)),
     showCreatureOnTree: (id: CreatureId) => saveCreatureVisit(showCreatureOnTree(state.creatureCollection, id)),
     saveCreaturePosition: (id: CreatureId, position: CreaturePosition) => {
@@ -404,5 +426,4 @@ export const createLocalRepository = (storage?: StorageLike, timeZone = Intl.Dat
   }
 }
 
-const browserStorage = typeof window !== 'undefined' ? window.localStorage : undefined
-export const localRepository = createLocalRepository(browserStorage)
+export type LocalRepository = ReturnType<typeof createLocalRepository>

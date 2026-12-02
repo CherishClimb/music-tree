@@ -1,0 +1,52 @@
+# Music Tree creative memories PO decisions
+
+Recorded: 2026-11-29 (Europe/Berlin).
+Authority: explicit PO approval in the Music Tree chat following the Postcard Studio and Music Time Capsule planning proposal, revised by the subsequent PO Hybrid Storage decision on the same date. This records product decisions, not implementation authorization or milestone acceptance.
+
+## Approved concept and milestone order
+
+The child's actual Music Tree remains the central character. Preserve the original visual identity, real growth, leaves, fruits, achievements, unlocked creatures and avatar. Creative edits must never upgrade real progress or change practice records. Historical capsule contents remain unchanged after sealing.
+
+| Milestone | Approved boundary |
+| --- | --- |
+| MT-E0 | Shared immutable Music Tree snapshot foundation |
+| MT-E1.1 | Postcard creation, scenery, decorations and preview |
+| MT-E1.2 | Personal album, private account cloud records/images, guest-local persistence, memory export/import, image download and parent-assisted sharing |
+| MT-E2.1 | Capsule creation on the shared hybrid store, snapshot, piece name, notes and optional local-only audio playback/download |
+| MT-E2.2 | Opening ceremony and historical comparison |
+
+Execute in this order. Resolve and accept the necessary M1.2-R1 corrections first. Unrelated tutorial improvements, including M1.3-R1, are not an artificial dependency. Coordinate actual shared-file conflicts without absorbing tutorial work into MT-E0.
+
+These IDs are adopted by this PO decision. The existing coordinating account roadmap did not contain them when inspected. This Music Tree decision record supplements that roadmap for these features; historical imported roadmap snapshots and accepted task records remain unchanged.
+
+## Approved product decisions
+
+1. **Hybrid storage, superseding the earlier local-only direction.** Registered users synchronize postcard records, capsule metadata, historical Music Tree snapshots and associated images through private account-owned cloud storage. Guests keep all content local. Reuse existing Music Tree accounts, with memory content separate from the practice synchronization payload. Appropriate export/import support remains required. Guest sign-in does not automatically transfer guest memories to an account.
+2. **Simple parent-assisted sharing.** A parent helps download or share a postcard. No social network, public gallery, friend system, direct child messaging or complex parental verification.
+3. **Optional audio, exclusively local.** Proposed maximum duration: **two minutes (120 seconds)**. File-size limit: **5 MB**. For both registered and guest users, store recordings only in browser-local IndexedDB; never upload audio. Support playback and audio-file download. Clearly explain device/browser specificity and lack of audio synchronization. A capsule remains accessible on another device without its recording. Enforce both limits in the future audio milestone; a concrete byte convention belongs in that proposal, not in MT-E0.
+4. **Sealed capsules.** Content is immutable after sealing. Deletion is allowed. Opening dates are application-level restrictions, not tamper-proof encryption or a trusted-time service. Opening and rerecording never overwrite the past snapshot or current tree.
+5. **Proportionality.** Size for the PO-reported three-user base. Prioritize creativity, visual quality and actual child value. Avoid speculative infrastructure, generic editors and unnecessary architecture reviews.
+
+Maintain account-specific isolation for every local record, cached image, recording and cloud object. No cloud-audio bucket, streaming service, transcoding pipeline or audio synchronization infrastructure is planned.
+
+The specific database layout, private image-storage configuration, future recording implementation and detailed implementation scopes are not separately approved by this record. They remain subject to each milestone's bounded proposal. Existing practice exports do not automatically include future memories; later export/import support must distinguish cloud-eligible records/images from local-only recordings. See the [revised storage and dependency plan](MT-E-STORAGE-PLAN.md).
+
+## Authorization and next step
+
+Authorized now: maintain the revised decisions and storage plan. MT-E0 scope and acceptance criteria are approved; preparation of its scoped Claude instruction waits for M1.3-R1 implementation acceptance, as clarified below.
+
+Not authorized now: application implementation, correcting M1 on this task's behalf, final implementation instructions, developer/reviewer launches, changing the active task, live data access or configuration, deployment or Git commits/pushes. Later milestone execution still requires its own concrete proposal and approval.
+
+The subsequent MT-E0 approval below supersedes the earlier pending-approval statements. Each implementation milestone retains its independent review and PO acceptance gates.
+
+## MT-E0 scope approval and prerequisite check
+
+PO subsequently approved MT-E0 scope and acceptance criteria, restricted it to read-only in-memory snapshot/rendering work, and requested the scoped Claude implementation instruction according to the existing workflow after M1-3 is done. No persistence, cloud changes or additional features. No new comprehensive architecture or cross-model plan review; retain focused independent implementation review before PO acceptance. Minimize Codex usage, reuse current evidence and assign authorized implementation/testing to Claude. Do not switch providers or launch reviewers/developers automatically.
+
+Prerequisite records inspected on 2026-11-29:
+
+- M1.2-R1 implementation: `MUSIC-TREE-M1-2-R1-IMPL-001/report.json` is `accepted`, at `2026-11-29T20:28:11.529Z`, with a matching completion marker. Independent review-2 recommends Accept with no required changes and records verification of the retry correction and preservation counterparts, 935 tests/74 files, lint/build and whitespace checks. This task inspected that evidence without repeating the suite. Its disclosed refresh-during-incomplete-startup naming limitation and visual/live-preservation gaps remain; acceptance is not release authorization.
+- Original M1.3 implementation: `MUSIC-TREE-M1-3-IMPL-001/report.json` is `accepted`, at `2026-11-28T20:15:58.899Z`, with completion and independent review-1 Accept.
+- M1.3-R1: `MUSIC-TREE-M1-3-R1-001` is an accepted planning task; no `MUSIC-TREE-M1-3-R1-IMPL-001` directory was found. Planning acceptance does not establish correction implementation completion.
+
+PO explicitly clarified: **wait for M1.3-R1 implementation acceptance**. Hold MT-E0 instruction preparation until that gate is verified. This is a PO sequencing condition, not a new technical dependency on tutorial improvements. After the gate, prepare only the approved scoped Claude instruction using the existing workflow; retain focused independent implementation review before PO acceptance. No new task is activated and the completed M1 task records remain unchanged.

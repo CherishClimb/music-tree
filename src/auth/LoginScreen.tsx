@@ -2,11 +2,14 @@ import { useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { PasswordResetRequest } from './PasswordResetRequest'
 
-export function LoginScreen({ client, sessionError, initialRecoveryRequest = false }: {
-  client: SupabaseClient; sessionError: string; initialRecoveryRequest?: boolean
+// Which form opens first. Read once at mount; a recovery request always wins.
+export type AuthEntryMode = 'login' | 'signup'
+
+export function LoginScreen({ client, sessionError, initialRecoveryRequest = false, initialMode = 'login' }: {
+  client: SupabaseClient; sessionError: string; initialRecoveryRequest?: boolean; initialMode?: AuthEntryMode
 }) {
   const [requestingReset, setRequestingReset] = useState(initialRecoveryRequest)
-  const [creatingAccount, setCreatingAccount] = useState(false)
+  const [creatingAccount, setCreatingAccount] = useState(initialMode === 'signup' && !initialRecoveryRequest)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)

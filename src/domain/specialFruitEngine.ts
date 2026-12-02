@@ -13,6 +13,7 @@ export type FamilyReward = {
 
 export type SpecialFruit = {
   id: string
+
   childId: string
   unlockReason: FruitUnlockReason
   sourceEventIds: string[]

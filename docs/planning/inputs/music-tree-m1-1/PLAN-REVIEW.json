@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "taskId": "CURIGROVE-UX-001-PLAN-REVISION-001",
+  "cycle": 2,
+  "recommendation": "accept",
+  "summary": "Recommendation: Accept the corrected simplified planning deliverable. Goal alignment: Aligned. Cycle-1 blocking finding is resolved: scoped ownership is checked before repository construction; contradictions use a repository-free, non-exportable BlockedScreen rather than CloudGate's generic error UI, with mid-session shutdown and explicit V07 evidence. D1 Option B, proportionality for three existing Music Tree users, preservation of their current accounts/credentials/data and separate M1.1/M1.2/M1.3 gates remain intact. Independently verified current document hashes, schema/context paths, requested limited Git diff/status and affected source behavior. No blocking plan finding remains. This is not verification of implementation, completion of M1.1 or release approval. User/device R1-R4 confirmations remain a release gate. Long-term alignment cannot be fully verified beyond approved V1/roadmap because live configuration/RLS and future M2/M3 architecture remain unverified/unapproved. Only the PO accepts.",
+  "requiredChanges": [],
+  "checks": [
+    {
+      "check": "Goal Alignment - authority, responsibilities and bounded scope",
+      "outcome": "passed",
+      "detail": "Confirmed Curigrove planning root; no applicable parent/root/nested AGENTS.md/CLAUDE.md found in relevant Curigrove paths. Read current Shared AI Programmer AGENTS.md and WORKFLOW_CONTRACT.md responsibility/planning/review sections from C:/Users/viven/Desktop/AI Programmer. Rechecked Music Tree AGENTS.md/CLAUDE.md and relevant DEVELOPMENT_WORKFLOW.md rules. Reused reliable cycle-1 readings of instruction, roadmap PO D1-D8 update, M1 brief, V1/provenance and completed predecessor/reviews; all nine contextRefs remain accessible. D1 Option B forbids in-app legacy claims. No shared Curigrove account, SSO/migration or brand-site application change is included. Original accounts remain Music Tree identities."
+    },
+    {
+      "check": "Implementation & Integration - pre-construction guard correction",
+      "outcome": "passed",
+      "detail": "Independently compared revised sections 4.3/4.4 against Music Tree localRepository.ts load/write paths and CloudGate.tsx unconditional non-ready exports. CloudApp now orders hold/storage/scope validation and a marker-only ownership check before mounting RepositoryProvider. Contradiction creates no repository, sync controller or cloud adapter and renders only static BlockedScreen without export/import/retry/hydration. Ordinary trusted network/validation/conflict errors retain existing controls. This addresses the prior concrete ordering/export defect without restoring removed legacy machinery. The missing-marker and same-owner bootstrap controls are explicit; marker equality is not used to authorize legacy adoption."
+    },
+    {
+      "check": "Implementation & Integration - mid-session containment and lean fallback",
+      "outcome": "passed",
+      "detail": "Revised cloudSync load/reload/retry and pauseForExternalChange check contradictions before bootstrap, installation or preserveLocalCopy. On detection they stop the controller and call the blocking callback, replacing/unmounting the provider subtree without publishing a generic export-capable error. Block resets only through a remount that rechecks ownership. One BlockedScreen handles hold/ownership/storage; one safeHold flag remains. Checkpoints, file inventory and V15 match this design. Pending-work cancellation, no-write-after-detection behavior and remount timing still require the proposed implementation tests; no runtime security is claimed here."
+    },
+    {
+      "check": "Verification & Risk - revised V07 and sequential gates",
+      "outcome": "passed",
+      "detail": "Read expanded V07: foreign snapshot, positions, safety/latest and invalid backups inside A's physical scope with marker B; factory/controller/cloud-adapter spies; zero base writes/downloads/controls; retained bytes; mid-session detection; first-use/same-owner controls and ordinary error Export/Retry. Verified 33 ordered stage-labelled rows remain. M1.1 uses synthetic guest/tutorial contexts and requires actual independent security review plus explicit PO acceptance before M1.2. M1.3 follows accepted M1.2; later stages rerun earlier checks. Plan acceptance cannot substitute for these implementation gates. Existing domain/auth/recovery/cloud regression requirements remain."
+    },
+    {
+      "check": "Verification & Risk - preservation procedure and outstanding release evidence",
+      "outcome": "passed",
+      "detail": "Re-read sections 3.3/3.3a and R1-R4. R2 now requires the normal ready view, not mere absence of a saving message on an error/loading/setup/conflict screen. Real migration/export/import/account assistance is explicitly separately authorized and ownership-reviewed; nothing was performed here. Legacy bytes stay untouched; positions and old safety copies remain retained but unavailable in-app as disclosed under D2/D4. R1-R4 user/device confirmations are still unverified release prerequisites, not a reason to build migration tooling. Existing exported-backup restoration uses existing validation/confirmation and proposed V13 tests only."
+    },
+    {
+      "check": "Verification & Risk - independently executed document/Git checks and attribution",
+      "outcome": "passed",
+      "detail": "Validated current instruction schema v1 and nine context paths. Verified corrected-plan SHA256 ec89f39dd5b6d98c280b06857935b0878c147b950696b41fedfbbbd3386d100f, unchanged predecessor a8e6054d6d2b82a65e8b08aa1c468ad2f6d33e0433edaaaf269db107ba60649d and V1 ce17c2c237e535425a00f6573059e6c5488f8f3b3dc84eff2ae9cf504fa61ca4. Ran requested status and diff limited to changedFiles; Curigrove HEAD 86cbf64. Independently verified Music Tree origin/HEAD 496bf51 and unchanged pre-existing specialFruitEngine.ts edit/untracked paths. Report/result were read as claims. Compared 22 listed paths to cycle-1 09:21:19Z metadata-only checkpoint. Changed size/mtime: docs/account-architecture/M1-TECHNICAL-PLAN-SIMPLIFIED.md. Metadata is not historical byte-content proof."
+    },
+    {
+      "check": "Verification & Risk - unrun implementation and live checks",
+      "outcome": "not-run",
+      "detail": "No application runtime test, Vitest/lint/build, isolation-matrix execution, screenshots, live Auth/email/cloud/RLS or user-data inspection was performed for this documentation-only review. These remain proposed checks for separately authorized implementation. Three-user count is PO-reported sizing, not proof all devices are synced. R1-R4 remain pending. Historical source attribution relies on reused verified context, metadata and hashes, not a complete byte-level snapshot. No implementation, agent launch, Computer Use, dependency installation, Git mutation, production action or deployment is authorized by this recommendation. M2-F remains queued."
+    }
+  ],
+  "reviewer": {
+    "family": "openai",
+    "model": "GPT-6"
+  }
+}

@@ -1,7 +1,7 @@
 import { localCalendarDate } from '../domain/localCalendarDate'
-import type { localRepository } from './localRepository'
+import type { LocalRepository } from './localRepository'
 
-type Repository = Pick<typeof localRepository, 'getLeafPunishmentLedger' | 'activateLeafPunishment' | 'reconcileLeafPunishment'>
+type Repository = Pick<LocalRepository, 'getLeafPunishmentLedger' | 'activateLeafPunishment' | 'reconcileLeafPunishment'>
 
 // Find the next date boundary in the saved zone, including 23/25-hour DST days.
 // This schedules one timeout at midnight; it does not poll for date changes.

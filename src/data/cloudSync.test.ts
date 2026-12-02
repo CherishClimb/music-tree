@@ -37,8 +37,9 @@ function harness(local = createFreshState(), remote: CloudState | null = null, h
     }),
   } satisfies CloudMusicTreeRepository
   const onChange = vi.fn()
-  const sync = createCloudSync({ cloud, repository, storage, userId: owner, onChange })
-  return { cloud, repository, storage, sync, onChange, changeRemote: (value: CloudState) => { cloudState = value } }
+  const onOwnershipContradiction = vi.fn()
+  const sync = createCloudSync({ cloud, repository, storage, userId: owner, onChange, onOwnershipContradiction })
+  return { cloud, repository, storage, sync, onChange, onOwnershipContradiction, changeRemote: (value: CloudState) => { cloudState = value } }
 }
 const settle = async () => { await new Promise((resolve) => setTimeout(resolve, 0)) }
 
@@ -228,8 +229,16 @@ describe('safe cloud bootstrap and local-first synchronization', () => {
     const storage = new MemoryStorage()
     storage.setItem(CLOUD_CACHE_OWNER_KEY, 'previous-owner')
     const h = harness(createDemoState(), null, false, storage, 'new-owner')
+    const before = new Map(storage.values)
     await h.sync.start()
-    expect(h.sync.getView()).toMatchObject({ phase: 'migration', localOwner: 'previous-owner' })
+    // M1.1 (D3/V07): a foreign owner marker inside an account scope is an
+    // isolation contradiction. The controller stops before any bootstrap and
+    // the former different-account migration offer no longer exists.
+    expect(h.onOwnershipContradiction).toHaveBeenCalledTimes(1)
+    expect(h.sync.getView().phase).toBe('loading')
+    expect(h.onChange).not.toHaveBeenCalled()
+    expect(h.cloud.findMusicTreeForUser).not.toHaveBeenCalled()
+    expect(storage.values).toEqual(before)
     expect(h.cloud.createMusicTreeForUser).not.toHaveBeenCalled()
     expect(h.cloud.createCloudState).not.toHaveBeenCalled()
     expect(h.cloud.updateCloudState).not.toHaveBeenCalled()

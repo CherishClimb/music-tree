@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { localRepository } from '../../data/localRepository'
+import { useRepository } from '../../data/RepositoryProvider'
 import { vacationStatus, type VacationPeriod } from '../../domain/vacation'
 
 export function VacationManager() {
+  const repository = useRepository()
   const today = new Date().toISOString().slice(0, 10)
-  const [periods, setPeriods] = useState(() => localRepository.getVacationPeriods())
+  const [periods, setPeriods] = useState(() => repository.getVacationPeriods())
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [note, setNote] = useState('')
@@ -12,23 +13,23 @@ export function VacationManager() {
   const [message, setMessage] = useState('')
 
   const reset = () => { setStartDate(''); setEndDate(''); setNote(''); setEditingId(null) }
-  const refresh = () => setPeriods(localRepository.getVacationPeriods())
+  const refresh = () => setPeriods(repository.getVacationPeriods())
   const save = () => {
     try {
       const values = { startDate, endDate, note }
-      if (editingId) localRepository.updateVacationPeriod(editingId, values)
-      else localRepository.addVacationPeriod(values)
+      if (editingId) repository.updateVacationPeriod(editingId, values)
+      else repository.addVacationPeriod(values)
       refresh(); reset(); setMessage('Urlaub period saved.')
     } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Urlaub period could not be saved.') }
   }
   const edit = (period: VacationPeriod) => { setEditingId(period.id); setStartDate(period.startDate); setEndDate(period.endDate); setNote(period.note ?? ''); setMessage('') }
   const cancel = (period: VacationPeriod) => {
     if (!window.confirm(`Cancel Urlaub from ${period.startDate} to ${period.endDate}?`)) return
-    try { localRepository.cancelVacationPeriod(period.id); refresh(); setMessage('Scheduled Urlaub cancelled.') } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Urlaub could not be cancelled.') }
+    try { repository.cancelVacationPeriod(period.id); refresh(); setMessage('Scheduled Urlaub cancelled.') } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Urlaub could not be cancelled.') }
   }
   const endEarly = (period: VacationPeriod) => {
     if (!window.confirm('End the active Urlaub now?')) return
-    try { localRepository.endVacationPeriodEarly(period.id); refresh(); setMessage('Urlaub ended early.') } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Urlaub could not be ended.') }
+    try { repository.endVacationPeriodEarly(period.id); refresh(); setMessage('Urlaub ended early.') } catch (caught) { setMessage(caught instanceof Error ? caught.message : 'Urlaub could not be ended.') }
   }
 
   return <section className="card form-card vacation-manager">

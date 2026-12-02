@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createLessonEvaluation, starRatingToPercentage, validateHomeworkItem, validateItemEvaluations } from './homeworkEvaluation'
 import type { HomeworkItem, HomeworkItemEvaluation } from './types'
-import { localRepository } from '../data/localRepository'
+import { createLocalRepository } from '../data/localRepository'
 
 const items: HomeworkItem[] = [
   { id: 'one', childId: 'child_001', title: 'Little Snow Waltz', type: 'piece', section: 'Bars 1–16', instruction: 'Practise slowly', status: 'active', createdAt: '2026-08-01' },
@@ -32,6 +32,8 @@ describe('homework item lesson evaluation', () => {
   })
 
   it('moves completed items to history, preserves unfinished text, and rejects a duplicate save', () => {
+    // Same as the former import-time module instance in this (non-browser) test environment.
+    const localRepository = createLocalRepository()
     localRepository.resetDemoData()
     const active = localRepository.getHomeworkItems().filter((item) => item.status === 'active')
     const originalText = active.map((item) => ({ id: item.id, title: item.title, section: item.section, instruction: item.instruction }))

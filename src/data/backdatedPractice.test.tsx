@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import App from '../App'
+import { RepositoryProvider } from './RepositoryProvider'
+import { createMemoryStorage } from '../storage/scopedStorage'
 import { localCalendarDate } from '../domain/localCalendarDate'
 import { evaluateStageProgression } from '../domain/stageProgressionEngine'
 import { PARENT_NOTE_FALLBACK, selectLatestParentNote } from '../domain/parentNote'
@@ -186,7 +188,7 @@ describe('MVP2 backdated parent practice', () => {
   })
 
   it('renders an accessible date picker defaulting to local today with a future-date limit', () => {
-    const markup = renderToStaticMarkup(<App />)
+    const markup = renderToStaticMarkup(<RepositoryProvider storage={createMemoryStorage()}><App /></RepositoryProvider>)
     const date = localCalendarDate()
     expect(markup).toMatch(new RegExp(`Practice date<input[^>]+type="date"[^>]+max="${date}"[^>]+value="${date}"`))
     expect(markup).toContain('aria-describedby="practice-date-help"')

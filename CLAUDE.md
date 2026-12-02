@@ -1,0 +1,2 @@
+@AGENTS.md
+@docs/ai/DEVELOPMENT_WORKFLOW.md

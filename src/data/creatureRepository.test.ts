@@ -186,7 +186,7 @@ describe('persisted creature rewards', () => {
         return remote
       }),
     } satisfies CloudMusicTreeRepository
-    const sync = createCloudSync({ cloud, repository, storage, userId: 'owner-a', onChange: vi.fn() })
+    const sync = createCloudSync({ cloud, repository, storage, userId: 'owner-a', onChange: vi.fn(), onOwnershipContradiction: vi.fn() })
     await sync.start()
     for (let day = 1; day <= 14; day += 1) {
       repository.savePracticeRecord(practice(day))

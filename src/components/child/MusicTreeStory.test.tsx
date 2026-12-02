@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createInitialTreeState } from '../../domain/treeGrowthEngine'
 import { ChildPage } from '../../pages/ChildPage'
+import { RepositoryProvider } from '../../data/RepositoryProvider'
 
 afterEach(() => {
   cleanup()
@@ -22,7 +23,7 @@ const englishParagraphs = [
 ]
 
 const renderChildPage = () => render(
-  <ChildPage treeState={createInitialTreeState()} practiceRecords={[]} homeworkItems={[]} parentRewards={[]} leafState={{ migrationBaseEarnedLeafCount: 0, eventLeafCount: 0, earnedLeafCount: 0, visibleLeafCount: 0 }} />,
+  <RepositoryProvider storage={localStorage}><ChildPage treeState={createInitialTreeState()} practiceRecords={[]} homeworkItems={[]} parentRewards={[]} leafState={{ migrationBaseEarnedLeafCount: 0, eventLeafCount: 0, earnedLeafCount: 0, visibleLeafCount: 0 }} /></RepositoryProvider>,
 )
 
 describe('Music Tree story', () => {

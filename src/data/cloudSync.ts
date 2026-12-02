@@ -1,9 +1,9 @@
-import { createFreshState, type createLocalRepository } from './localRepository'
+import { createFreshState, type LocalRepository } from './localRepository'
 import { isMeaningfulLocalState, validateCloudState } from './cloudState'
 import { bootstrapCloudForAuthenticatedUser, CloudConflictError, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
 import { CLOUD_CACHE_OWNER_KEY, latestSafetyCopy, localCacheOwner, preserveLocalCopy, type CacheStorage } from './cloudLocalCache'
+import { hasOwnerContradiction } from '../storage/scopedStorage'
 
-type LocalRepository = ReturnType<typeof createLocalRepository>
 export type CloudSyncView = {
   phase: 'loading' | 'migration' | 'empty' | 'ready' | 'error' | 'conflict'
   saveStatus: 'saved' | 'saving' | 'offline'
@@ -16,13 +16,15 @@ export const initialCloudSyncView: CloudSyncView = {
 }
 
 export function createCloudSync({
-  cloud, repository, storage, userId, onChange,
+  cloud, repository, storage, userId, onChange, onOwnershipContradiction,
 }: {
   cloud: CloudMusicTreeRepository
   repository: LocalRepository
   storage: CacheStorage
   userId: string
   onChange: (view: CloudSyncView) => void
+  // Called once when this account's scoped owner marker names another account.
+  onOwnershipContradiction: () => void
 }) {
   let active = true
   let generation = 0
@@ -32,11 +34,31 @@ export function createCloudSync({
   let revision: string | null = null
   let pending: string | null = null
   let flushing = false
+  // Set once this tab has archived its copy for an external change.
+  let pausedForExternalChange = false
 
   const publish = (patch: Partial<CloudSyncView>) => {
     if (!active) return
     view = { ...view, ...patch }
     onChange(view)
+  }
+  function stop() {
+    active = false
+    ++generation
+    unsubscribe?.()
+    unsubscribe = undefined
+    pending = null
+    treeId = null
+    revision = null
+  }
+  // Marker-only check, run before any load, install or archive. On a
+  // contradiction stop all work, publish nothing and write nothing.
+  const ownershipContradicted = () => {
+    if (!hasOwnerContradiction(storage, userId)) return false
+    const wasActive = active
+    stop()
+    if (wasActive) onOwnershipContradiction()
+    return true
   }
   const currentLocalState = () => validateCloudState(JSON.parse(repository.exportBackupJson()))
   const fail = (caught: unknown) => publish({
@@ -78,6 +100,8 @@ export function createCloudSync({
   }
 
   function installCloud(snapshot: CloudState, message = '', keepLocal = false) {
+    if (ownershipContradicted()) return
+    pausedForExternalChange = false
     const state = validateCloudState(snapshot.state)
     const json = JSON.stringify(state)
     let safetyCopy = latestSafetyCopy(storage)
@@ -100,7 +124,9 @@ export function createCloudSync({
   }
 
   async function load() {
+    if (!active || ownershipContradicted()) return
     const ticket = ++generation
+    pausedForExternalChange = false
     unsubscribe?.()
     unsubscribe = undefined
     publish({ phase: 'loading', message: '' })
@@ -119,6 +145,7 @@ export function createCloudSync({
 
   async function initialize(choice: 'local' | 'new') {
     if (!active || (view.phase !== 'migration' && view.phase !== 'empty')) return
+    if (ownershipContradicted()) return
     const ticket = ++generation
     publish({ phase: 'loading', message: '' })
     try {
@@ -146,30 +173,27 @@ export function createCloudSync({
     start: load,
     useLocal: () => initialize('local'),
     createNew: () => initialize('new'),
-    retry: () => view.phase === 'ready' ? flush() : load(),
+    retry: () => ownershipContradicted() ? Promise.resolve() : view.phase === 'ready' ? flush() : load(),
     reloadLatest: load,
     getView: () => view,
     exportLocal: () => repository.exportBackupJson(),
-    pauseForExternalChange: () => {
-      if (!active) return
+    pauseForExternalChange: ({ storageCleared = false }: { storageCleared?: boolean } = {}) => {
+      if (!active || ownershipContradicted()) return
+      // While paused the editing UI is unmounted, so this tab's in-memory copy
+      // cannot change: one archive per pause is enough. Archive again only
+      // after a full clear, which may have removed the earlier copy.
+      if (pausedForExternalChange && !storageCleared) return
+      pausedForExternalChange = true
       ++generation
       unsubscribe?.()
       unsubscribe = undefined
-      // Another tab may already have replaced the shared localStorage key.
+      // Another tab may already have replaced the shared snapshot key.
       // Preserve this tab's in-memory edits independently before reloading.
       let safetyCopy = view.safetyCopy
       try { safetyCopy = preserveLocalCopy(storage, undefined, repository.exportBackupJson()) ?? safetyCopy }
       catch { /* The in-memory copy remains available through Export local backup. */ }
       publish({ phase: 'conflict', safetyCopy, message: 'Music Tree changed in another tab. Reload the latest version before continuing.' })
     },
-    stop: () => {
-      active = false
-      ++generation
-      unsubscribe?.()
-      unsubscribe = undefined
-      pending = null
-      treeId = null
-      revision = null
-    },
+    stop,
   }
 }

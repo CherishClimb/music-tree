@@ -1,12 +1,12 @@
 import { useId, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { localRepository } from '../../data/localRepository'
+import type { LocalRepository } from '../../data/localRepository'
 import { CREATURE_CATALOG, type CreatureId } from '../../domain/creatures/creatureCatalog'
 import { selectVisibleCreatures, type CreatureCollection } from '../../domain/creatures/creatureCollection'
 import type { CreaturePosition } from '../../domain/creatures/creaturePosition'
 import { CreatureIllustration } from './CreatureIllustration'
 import './creatures.css'
 
-type CreatureRepository = Pick<typeof localRepository, 'getCreatureCollection' | 'subscribeToPersistence' | 'sendCreatureHome' | 'showCreatureOnTree' | 'getCreaturePositions' | 'saveCreaturePosition'>
+type CreatureRepository = Pick<LocalRepository, 'getCreatureCollection' | 'subscribeToPersistence' | 'sendCreatureHome' | 'showCreatureOnTree' | 'getCreaturePositions' | 'saveCreaturePosition'>
 type DragState = { id: CreatureId; pointerId: number; offsetX: number; offsetY: number; startX: number; startY: number; original?: CreaturePosition; position?: CreaturePosition; moved: boolean }
 const SAFE_INSET = 4
 const DRAG_THRESHOLD = 3
@@ -24,7 +24,7 @@ function positionFromCenter(world: DOMRect, creature: DOMRect, centerX: number, 
   return { x: x / world.width, y: y / world.height }
 }
 
-export function MusicFriends({ children, repository = localRepository, placementEnabled = false }: { children: ReactNode; repository?: CreatureRepository; placementEnabled?: boolean }) {
+export function MusicFriends({ children, repository, placementEnabled = false }: { children: ReactNode; repository: CreatureRepository; placementEnabled?: boolean }) {
   const snapshot = useSyncExternalStore(repository.subscribeToPersistence,
     () => JSON.stringify(repository.getCreatureCollection()), () => JSON.stringify(repository.getCreatureCollection()))
   const collection = JSON.parse(snapshot) as CreatureCollection

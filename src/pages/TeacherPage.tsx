@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { localRepository } from '../data/localRepository'
+import { useRepository } from '../data/RepositoryProvider'
 import { starRatingToPercentage } from '../domain/homeworkEvaluation'
 import type { HomeworkItemEvaluation, HomeworkItemImprovementLevel, StarRating } from '../domain/types'
 
@@ -20,7 +20,8 @@ const improvementOptions: Array<{ value: HomeworkItemImprovementLevel; label: st
 const stars: StarRating[] = [1, 2, 3, 4, 5]
 
 export function TeacherPage() {
-  const initialItems = localRepository.getHomeworkItems().filter((item) => item.status === 'active')
+  const repository = useRepository()
+  const initialItems = repository.getHomeworkItems().filter((item) => item.status === 'active')
   const [items, setItems] = useState(initialItems)
   const [drafts, setDrafts] = useState<Record<string, EvaluationDraft>>(() => Object.fromEntries(initialItems.map((item) => [item.id, { homeworkItemId: item.id, completed: false }])))
   const [submitted, setSubmitted] = useState(false)
@@ -47,8 +48,8 @@ export function TeacherPage() {
     })
 
     try {
-      localRepository.saveLessonEvaluation(evaluations)
-      const remaining = localRepository.getHomeworkItems().filter((item) => item.status === 'active')
+      repository.saveLessonEvaluation(evaluations)
+      const remaining = repository.getHomeworkItems().filter((item) => item.status === 'active')
       setItems(remaining)
       setDrafts(Object.fromEntries(remaining.map((item) => [item.id, { homeworkItemId: item.id, completed: false }])))
       setSubmitted(true)
