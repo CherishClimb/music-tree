@@ -145,3 +145,36 @@ Task 1 as part of Task 2.
 - Use focused tests during development and full verification at the appropriate acceptance gates.
 - Do not automatically launch Codex or any additional agent, commit, push or deploy. Approval of a direction or proposal is not an agent launch or release authorization.
 - Do not prepare final development instructions or begin implementation before the relevant concrete proposal is approved.
+
+## The Grand Bloom — Completed Musical Journey
+
+- **Recorded:** 2026-12-03, direct PO decision.
+- **Status:** PO-approved design direction, deferred pending detailed planning and separate implementation approval.
+- **Priority:** Adaptive Leaf Sizing remains the next priority. Recording this direction does not change current development priorities or authorize implementation.
+
+### Completion criteria
+
+Both conditions must be fulfilled:
+
+- Reach Stage 5.
+- Have at least **90 actual remaining leaves**, after deducting lost leaves. This is the actual remaining balance, not the number of leaves drawn in a visually capped canopy.
+
+### Product principles
+
+- Music Tree has a meaningful completion milestone rather than endless growth stages.
+- Completion unlocks a special celebration and a unique permanent visual reward for the tree.
+- Once achieved, completion cannot be revoked by subsequent leaf loss.
+- Preserve all existing achievements, musical spirits and practice history.
+- The completed tree remains accessible.
+- Do not introduce additional growth stages.
+
+### Future design decisions
+
+- Final reward artwork and completion ceremony.
+- Post-completion practice, growth and leaf-loss rules.
+- Integration with Postcard Studio and Time Capsule.
+- Optional adoption of another Music Tree while preserving the completed tree.
+
+### Scope boundary
+
+This entry records a future product direction only. It does not modify application code, growth formulas, reward rules or persistent data. Post-completion rules remain open for detailed planning; no implementation or additional agent launch is authorized by this record.
