@@ -14,6 +14,9 @@ type MusicLeafProps = {
   onSelect?: (slotId: string) => void
   // MusicTree's optional SVG namespace; empty keeps today's gradient ID.
   idPrefix?: string
+  // Adaptive leaf sizing: the common scale TreeLeaves draws this leaf at. Only an
+  // interactive leaf drawn below 1 gets a touch target; otherwise markup is unchanged.
+  hitScale?: number
 }
 
 const variantColors: Record<LeafColor, { deep: string; mid: string; light: string }> = {
@@ -24,8 +27,12 @@ const variantColors: Record<LeafColor, { deep: string; mid: string; light: strin
 }
 
 const sizeMap = { medium: 18.5, large: 23.5 } as const
+// Drawn touch radius (crown units) for a scaled interactive leaf. A scaled newest leaf is
+// always >= 35.96 from every drawable Music Fruit centre, so 13.5 never reaches the fruit's
+// 22-unit target (Music Fruit is drawn below the leaves; reward fruit is drawn above them).
+const LEAF_HIT_RADIUS = 13.5
 
-export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y, attachmentX, attachmentY, onSelect, idPrefix = '' }: MusicLeafProps) {
+export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y, attachmentX, attachmentY, onSelect, idPrefix = '', hitScale }: MusicLeafProps) {
   const colors = variantColors[variant]
   const leafSize = sizeMap[size]
   const gradientId = `${idPrefix}leaf-gradient-${id}`
@@ -52,6 +59,8 @@ export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y,
         <path d={`M0 ${-leafSize * 0.45} Q${leafSize * 0.42} ${-leafSize * 0.2} ${leafSize * 0.48} ${leafSize * 0.12} Q${leafSize * 0.26} ${leafSize * 0.32} 0 ${leafSize * 0.42} Q${-leafSize * 0.3} ${leafSize * 0.25} ${-leafSize * 0.46} ${leafSize * 0.04} Z`} className="leaf-facet leaf-facet-light" />
         <path d={`M0 ${-leafSize * 0.45} Q${-leafSize * 0.46} ${-leafSize * 0.1} ${-leafSize * 0.46} ${leafSize * 0.04} Q${-leafSize * 0.25} ${leafSize * 0.3} 0 ${leafSize * 0.42} Z`} className="leaf-facet leaf-facet-shadow" />
         {engravedNote && <g className="leaf-note-engraving"><circle cx={leafSize * 0.28} cy={leafSize * 0.27} r={leafSize * 0.13} /><path d={`M${leafSize * 0.4} ${leafSize * 0.25} L${leafSize * 0.4} ${-leafSize * 0.36}`} /></g>}
+        {/* Inside the interactive group, so a tap on it is a click on this leaf; fruit-hit-target supplies the existing transparent styling. */}
+        {onSelect && hitScale !== undefined && hitScale < 1 && <circle className="leaf-hit-target fruit-hit-target" r={+(LEAF_HIT_RADIUS / hitScale).toFixed(3)} aria-hidden="true" />}
       </g>
     </g>
   )

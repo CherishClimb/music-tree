@@ -46,7 +46,10 @@ describe('tree overflow content', () => {
       expect(markup).toContain(`id="leaf-gradient-${slot.id}"`)
     }
     expect(badgeCounts(markup, 'leaf-cluster-count')).toEqual([])
-    expect((markup.match(/class="leaf-silhouette"/g) ?? []).length).toBe(52)
+    // Adaptive leaf sizing: Stage 2 draws its final canopy of 42 leaves; the total stays 52.
+    expect(plan.totalLeafCount).toBe(52)
+    expect(plan.drawnLeafCount).toBe(42)
+    expect((markup.match(/class="leaf-silhouette"/g) ?? []).length).toBe(plan.drawnLeafCount)
   })
 
   it.each([false, true])('preserves progress and Stage 2 artwork after saved-state reload (legacy: %s)', (legacy) => {

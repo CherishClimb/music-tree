@@ -7,6 +7,7 @@
 // modality is asserted through attributes; real paint needs a browser.
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { createLeafRenderPlan } from '../domain/leafRendering'
 import { TREE_STAGE_BLUEPRINTS } from '../domain/treeStageBlueprints'
 import { formatMessage, LANG_ATTRIBUTE, MESSAGES, type Locale } from '../i18n/messages'
 import GrowthStoryOverlay from './GrowthStoryOverlay'
@@ -396,7 +397,8 @@ describe('T10 (UI) every number shown comes from a frame or a rule constant', ()
       expect(dialog().querySelector('.growth-story-counters')!.getAttribute('data-day')).toBe(day)
       expect(dialog().querySelector('.growth-story-caption')!.getAttribute('data-day')).toBe(day)
       expect(tree.querySelector('svg.music-tree')!.getAttribute('aria-label')).toBe(`Music tree stage ${frame.stage}`)
-      expect(drawnLeaves(tree), `beat ${index}`).toBe(frame.visibleLeaves)
+      // Adaptive leaf sizing: the drawing shows min(N, V); the counter above keeps the exact N.
+      expect(drawnLeaves(tree), `beat ${index}`).toBe(createLeafRenderPlan(frame.stage, frame.visibleLeaves).drawnLeafCount)
       // One highlighted change, from this frame and the one before it.
       const change = dialog().querySelectorAll('.growth-story-change')
       expect(change).toHaveLength(1)

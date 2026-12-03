@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import MusicTreeApp from '../App'
+import { createLeafRenderPlan } from '../domain/leafRendering'
+import type { TreeStage } from '../domain/treeStageBlueprints'
 import { RepositoryProvider } from './RepositoryProvider'
 import { createFreshState, createLocalRepository, STORAGE_KEY, type LocalRepository } from './localRepository'
 
@@ -40,12 +42,18 @@ function renderedLeaves(container: HTMLElement) {
     .filter((count) => count > 1)
   return singles + clusters.reduce((sum, count) => sum + count, 0)
 }
+// Adaptive leaf sizing: the drawing shows min(N, V) leaves for the rendered stage; the exact
+// total N stays in the "Leaves N" counter, the child card and the repository (asserted below).
+function drawnLeaves(container: HTMLElement, leaves: number) {
+  const stage = Number(/stage (\d)/.exec(container.querySelector('svg.music-tree')!.getAttribute('aria-label')!)![1]) as TreeStage
+  return createLeafRenderPlan(stage, leaves).drawnLeafCount
+}
 const showRole = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
 function expectChildBalance(container: HTMLElement, leaves: number) {
   const card = screen.getByText('Today', { selector: '.child-kicker' }).closest('section')!
   expect(card.textContent).toContain(` · ${leaves} ${leaves === 1 ? 'leaf' : 'leaves'}.`)
   expect(card.textContent).not.toContain('earned leaves shining')
-  expect(renderedLeaves(container)).toBe(leaves)
+  expect(renderedLeaves(container)).toBe(drawnLeaves(container, leaves))
 }
 
 beforeEach(() => { vi.useFakeTimers(); clock('2026-10-01') })
@@ -71,7 +79,7 @@ describe('actual remaining leaf display', () => {
       storage.setItem.mockClear()
       const view = render(<App />)
       expect(screen.getByText(`Leaves ${remaining}`)).toBeTruthy()
-      expect(renderedLeaves(view.container)).toBe(remaining)
+      expect(renderedLeaves(view.container)).toBe(drawnLeaves(view.container, remaining))
       showRole('Child')
       expectChildBalance(view.container, remaining)
       expect(current.getLeafState()).toMatchObject({ earnedLeafCount: earned, visibleLeafCount: remaining })

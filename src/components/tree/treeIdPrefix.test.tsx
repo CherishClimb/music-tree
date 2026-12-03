@@ -17,12 +17,11 @@ const DEFINITIONS = ['trunkCrystal', 'treeAura', 'leafGlow', 'memoryGlow']
 const VARIABLES = { '--mt-trunk-fill': 'trunkCrystal', '--mt-memory-glow': 'memoryGlow', '--mt-leaf-glow': 'leafGlow' } as const
 const urlTargets = (text: string) => Array.from(text.matchAll(/url\(#([^)]+)\)/g), (match) => match[1])
 
-/** A leaf count whose overflow produces a singleton cluster (still a crystal leaf). */
-function singletonCount(stage: TreeStage) {
-  for (let count = 1; count < 2000; count += 1) {
-    if (createLeafRenderPlan(stage, count).clusters.some((cluster) => cluster.representedLeafCount === 1)) return count
-  }
-  throw new Error('No singleton cluster found')
+/** Adaptive leaf sizing: the stage's full drawn canopy, generated leaves included and scaled below 100 %. */
+function scaledCount(stage: TreeStage) {
+  const plan = createLeafRenderPlan(stage, createLeafRenderPlan(stage, 0).visualCapacity)
+  if (plan.leafScale >= 1 || !plan.leaves.some((leaf) => leaf.generated)) throw new Error('No scaled generated leaves')
+  return plan.drawnLeafCount
 }
 
 describe('MusicTree idPrefix', () => {
@@ -37,7 +36,7 @@ describe('MusicTree idPrefix', () => {
   })
 
   it.each([1, 2, 3, 4, 5] as TreeStage[])('T15b: stage %i with a prefix owns every definition, reference and custom property', (stage) => {
-    const { container } = render(<MusicTree treeState={tree(stage, singletonCount(stage))} stage={stage} idPrefix="welcome-scene-" />)
+    const { container } = render(<MusicTree treeState={tree(stage, scaledCount(stage))} stage={stage} idPrefix="welcome-scene-" />)
     const svg = container.querySelector('svg')!
     const ids = Array.from(svg.querySelectorAll('[id]'), (element) => element.id)
     expect(ids.length).toBeGreaterThan(DEFINITIONS.length)
@@ -50,13 +49,14 @@ describe('MusicTree idPrefix', () => {
     for (const target of attributeTargets) expect(ids, target).toContain(target)
     // The root custom properties name this instance's definitions.
     for (const [property, id] of Object.entries(VARIABLES)) expect(svg.style.getPropertyValue(property)).toBe(`url(#welcome-scene-${id})`)
-    // The singleton cluster leaf is namespaced too.
-    const singleton = svg.querySelector('.leaf-overflow-cluster[data-leaf-count="1"] linearGradient')
-    expect(singleton?.id.startsWith('welcome-scene-leaf-gradient-')).toBe(true)
+    // Generated leaves inside the attachment-centred scale wrapper are namespaced too.
+    const generated = svg.querySelectorAll('.tree-leaves > g[transform^="matrix("] [data-slot^="generated_leaf_"] linearGradient')
+    expect(generated.length).toBe(createLeafRenderPlan(stage, scaledCount(stage)).drawnLeafCount - createLeafRenderPlan(stage, 0).fixedSlotCapacity)
+    for (const gradient of generated) expect(gradient.id.startsWith('welcome-scene-leaf-gradient-generated_leaf_')).toBe(true)
   })
 
   it('a prefixed and an unprefixed tree in one document have no duplicate IDs', () => {
-    render(<><MusicTree treeState={tree(3, singletonCount(3))} stage={3} /><MusicTree treeState={tree(2, 22)} stage={2} idPrefix="welcome-scene-" /></>)
+    render(<><MusicTree treeState={tree(3, scaledCount(3))} stage={3} /><MusicTree treeState={tree(2, 22)} stage={2} idPrefix="welcome-scene-" /></>)
     const ids = Array.from(document.querySelectorAll('[id]'), (element) => element.id)
     expect(new Set(ids).size).toBe(ids.length)
     const [live, welcome] = Array.from(document.querySelectorAll('svg'))

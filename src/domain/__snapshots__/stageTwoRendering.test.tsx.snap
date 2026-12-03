@@ -1,8 +1,8 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`Stage 2 polygon regression > preserves the complete Stage 1 SVG 1`] = `"18ed6628d4614f3aa7000e6a0b653ea97b4a4bb4cc153377731499faee0291fd"`;
+exports[`Stage 2 polygon regression > preserves the complete Stage 1 SVG 1`] = `"11584416ece0c836004e9dc976959f52941ebb6851625905a57ecc31743dd473"`;
 
-exports[`Stage 2 polygon regression > preserves the complete Stage 2 SVG apart from the five fruit polygons 1`] = `"2ede55f6e592740bcf58ae664255b3e53b64ab26a5065fc89938cddc906d7a4b"`;
+exports[`Stage 2 polygon regression > preserves the complete Stage 2 SVG apart from the five fruit polygons 1`] = `"7c5331f71c65b1373c0f12ce45ac78b9e09f56ebc83029db00947ea90ebe9234"`;
 
 exports[`Stage 2 polygon regression > preserves the complete Stage 3 SVG 1`] = `"dd3eed743c7e757398118bebbce1025b15e64af58a549bc1b3ad5090f8bd6651"`;
 

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { createLeafRenderPlan } from '../../domain/leafRendering'
 import type { TreeStage } from '../../domain/treeStageBlueprints'
 import { MusicLeaf } from './MusicLeaf'
@@ -10,44 +11,42 @@ type TreeLeavesProps = {
   idPrefix?: string
 }
 
+// Scales a leaf (stem, attachment and blade) about its own branch attachment point,
+// leaving MusicLeaf's own translate/rotate transform untouched.
+const scaleAbout = (x: number, y: number, scale: number) => `matrix(${scale} 0 0 ${scale} ${+(x * (1 - scale)).toFixed(3)} ${+(y * (1 - scale)).toFixed(3)})`
+
 export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '' }: TreeLeavesProps) {
   const plan = createLeafRenderPlan(stage, leafCount)
+  const scale = plan.leafScale
 
   return (
     <g className="tree-leaves">
-      {plan.leaves.map((slot, index) => (
-        <MusicLeaf
-          key={slot.id}
-          id={slot.id}
-          slotId={slot.id}
-          branchId={slot.branchId}
-          variant={slot.color}
-          size={slot.size}
-          rotation={slot.rotation}
-          x={slot.x}
-          y={slot.y}
-          attachmentX={slot.attachmentX}
-          attachmentY={slot.attachmentY}
-          onSelect={plan.clusters.length === 0 && index === plan.leaves.length - 1 ? onLeafSelect : undefined}
-          idPrefix={idPrefix}
-        />
-      ))}
-      {plan.clusters.map((cluster) => (
-        <g key={cluster.id} className={`leaf-overflow-cluster leaf-cluster-${cluster.color}`} data-cluster-id={cluster.id} data-branch={cluster.branchId} data-leaf-count={cluster.representedLeafCount}>
-          {/* A singleton is still a crystal leaf, not a numbered group. */}
-          {cluster.representedLeafCount === 1 ? (
-            <MusicLeaf {...cluster} slotId={cluster.id} variant={cluster.color} size="medium" idPrefix={idPrefix} />
-          ) : <>
-          <path d={`M${cluster.attachmentX} ${cluster.attachmentY} L${cluster.x} ${cluster.y}`} className="leaf-twig" />
-          <g transform={`translate(${cluster.x} ${cluster.y}) rotate(${cluster.rotation})`}>
-            <ellipse cx="-8" cy="1" rx="8" ry="14" transform="rotate(-38 -8 1)" />
-            <ellipse cx="8" cy="1" rx="8" ry="14" transform="rotate(38 8 1)" />
-            <ellipse cx="0" cy="-7" rx="8" ry="14" />
-            {/* No visible number (TREE-RENDER-FIX-001 cycle 2); the total stays in data-leaf-count. */}
-          </g>
-          </>}
-        </g>
-      ))}
+      {plan.leaves.map((slot, index) => {
+        // The newest leaf is selectable only while it is actually the newest drawn leaf;
+        // a final canopy (more leaves than the stage draws) has no selectable leaf.
+        const onSelect = !plan.finalCanopy && index === plan.leaves.length - 1 ? onLeafSelect : undefined
+        const leaf = (
+          <MusicLeaf
+            id={slot.id}
+            slotId={slot.id}
+            branchId={slot.branchId}
+            variant={slot.color}
+            size={slot.size}
+            rotation={slot.rotation}
+            x={slot.x}
+            y={slot.y}
+            attachmentX={slot.attachmentX}
+            attachmentY={slot.attachmentY}
+            onSelect={onSelect}
+            idPrefix={idPrefix}
+            hitScale={scale < 1 ? scale : undefined}
+          />
+        )
+        // At full size no wrapper is emitted, so the markup stays as before.
+        return scale < 1
+          ? <g key={slot.id} transform={scaleAbout(slot.attachmentX, slot.attachmentY, scale)}>{leaf}</g>
+          : <Fragment key={slot.id}>{leaf}</Fragment>
+      })}
     </g>
   )
 }

@@ -55,6 +55,8 @@ describe('tree rendering correction scope (TREE-RENDER-FIX-001)', () => {
 // Captured before the fix: protect every SVG attribute and element outside the removed fruit nodes.
 // TREE-RENDER-FIX-001 intentionally updated all five fingerprints (guardian-cat removed,
 // no fruit overflow, branch-attached leaves); the residual test above bounds that change.
+// MUSIC-TREE-ADAPTIVE-LEAF-SIZING-IMPL-001 updated the Stage 1 and 2 digests (29 leaves is above
+// their fixed capacity, so leaves are scaled and placed by the growth sequence); Stages 3-5 are unchanged.
 describe('Stage 2 polygon regression', () => {
   it.each([1, 3, 4, 5] as const)('preserves the complete Stage %i SVG', async (stage) => {
     expect(await svgDigest(render(stage))).toMatchSnapshot()
