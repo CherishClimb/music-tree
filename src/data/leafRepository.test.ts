@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDemoState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { savedDemo16 } from '../test/fixtures/legacyBaselines'
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-05T12:00:00.000Z')) })
 afterEach(() => vi.useRealTimers())
@@ -106,7 +107,7 @@ describe('LeafGrowthEvent repository integration', () => {
 
   it('preserves a legacy count without fabricating events or old reminders', () => {
     const storage = new MemoryStorage()
-    const legacy = createDemoState() as unknown as Record<string, unknown>
+    const legacy = savedDemo16() as unknown as Record<string, unknown>
     delete legacy.leafGrowthEvents
     delete legacy.migrationBaseEarnedLeafCount
     delete legacy.rewardReminderBaselineLeafCount

@@ -3,6 +3,7 @@ import { createDemoState, createFreshState, createLocalRepository, STORAGE_KEY, 
 import { CloudConflictError, type CloudMusicTree, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
 import { CLOUD_CACHE_OWNER_KEY, LAST_SAFETY_COPY_KEY } from './cloudLocalCache'
 import { createCloudSync } from './cloudSync'
+import { legacyDemo29, legacyFresh12, legacyFresh16 } from '../test/fixtures/legacyBaselines'
 
 class MemoryStorage {
   values = new Map<string, string>()
@@ -82,6 +83,49 @@ describe('safe cloud bootstrap and local-first synchronization', () => {
     expect(h.cloud.createMusicTreeForUser).toHaveBeenCalledWith(userId)
     expect(h.cloud.createCloudState).toHaveBeenCalledWith(tree.id, createFreshState())
     expect(h.sync.getView().phase).toBe('ready')
+  })
+  it('Create new uploads a 2-leaf tree with baseline marker 3', async () => {
+    const h = harness()
+    await h.sync.start()
+    await h.sync.createNew()
+    const uploaded = h.cloud.createCloudState.mock.calls[0][1]
+    expect(uploaded).toMatchObject({ migrationBaseEarnedLeafCount: 2, rewardReminderBaselineLeafCount: 2, initialLeafBaselineVersion: 3 })
+    expect(uploaded.treeState.leafCount).toBe(2)
+  })
+  it.each([
+    ['untouched 16-leaf (marker 2)', legacyFresh16],
+    ['untouched 12-leaf (marker 1)', legacyFresh12],
+    ['untouched legacy demo 29', legacyDemo29],
+  ] as const)('an %s local tree is an existing tree: migration, never uploaded or rewritten automatically (D3)', async (_name, fixture) => {
+    const stored = JSON.stringify(fixture())
+    const storage = new MemoryStorage()
+    storage.setItem(STORAGE_KEY, stored)
+    const h = harness(fixture(), null, false, storage)
+    await h.sync.start()
+    expect(h.sync.getView().phase).toBe('migration')
+    expect(h.storage.getItem(STORAGE_KEY)).toBe(stored)
+    expect(h.cloud.createMusicTreeForUser).not.toHaveBeenCalled()
+    expect(h.cloud.createCloudState).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['untouched 16-leaf (marker 2)', legacyFresh16],
+    ['untouched 12-leaf (marker 1)', legacyFresh12],
+    ['untouched legacy demo 29', legacyDemo29],
+  ] as const)('an %s local tree is kept as a safety copy when the cloud tree replaces it (D3)', async (_name, fixture) => {
+    const stored = JSON.stringify(fixture())
+    const storage = new MemoryStorage()
+    storage.setItem(STORAGE_KEY, stored)
+    const h = harness(fixture(), snapshot(createFreshState()), true, storage)
+    await h.sync.start()
+    expect(h.sync.getView().phase).toBe('ready')
+    expect(h.storage.getItem(h.storage.getItem(LAST_SAFETY_COPY_KEY)!)).toBe(stored)
+  })
+  it('a new 2-leaf local tree is provably fresh: no safety copy when the cloud tree loads', async () => {
+    const h = harness(createFreshState(), snapshot(legacyFresh16()), true)
+    await h.sync.start()
+    expect(h.sync.getView().phase).toBe('ready')
+    expect(h.storage.getItem(LAST_SAFETY_COPY_KEY)).toBeNull()
+    expect(h.repository.getLeafState().earnedLeafCount).toBe(16)
   })
   it.each([false, true])('migrates a phone-style state without deleting or replacing localStorage; existing tree=%s', async (hasTree) => {
     const h = harness(createDemoState(), null, hasTree)

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createFreshState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { createLocalRepository, STORAGE_KEY } from './localRepository'
+import { legacyFresh16, seedSnapshot } from '../test/fixtures/legacyBaselines'
 
 class MemoryStorage {
   values = new Map<string, string>()
@@ -13,7 +14,8 @@ const practice = (date: string, minutes = 5) => ({ date, minutes, quality: 'norm
 const record = (date: string, minutes = 5) => ({ ...practice(date, minutes), id: 'correction', childId: 'child_001', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
 const setup = (leaves = 16) => {
   const storage = new MemoryStorage()
-  const initial = createFreshState()
+  // An existing tree (literal 16-leaf fixture), independent of the new-tree default.
+  const initial = legacyFresh16()
   initial.migrationBaseEarnedLeafCount = leaves
   initial.treeState.leafCount = leaves
   storage.setItem(STORAGE_KEY, JSON.stringify(initial))
@@ -138,7 +140,7 @@ describe('practice mutation punishment reconciliation', () => {
 
   it('keeps practice growth, health, water, stages, roots, rewards and creatures independent', () => {
     const { repository: active } = setup()
-    const inactive = createLocalRepository(new MemoryStorage(), 'UTC')
+    const inactive = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC')
     clock('2026-10-11')
     active.reconcileLeafPunishment()
     for (const repository of [active, inactive]) repository.addPracticeRecord(record('2026-10-03', 20))

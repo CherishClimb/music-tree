@@ -72,7 +72,8 @@ describe('practice growth engine', () => {
   })
 
   it('does not create permanent leaves directly from achievements', () => {
-    const next = calculatePracticeGrowth(createInitialTreeState(), makePractice(20, 'focused', ['assigned_section', 'rhythm_improved']))
+    // Explicit 16-leaf engine fixture, independent of the 2-leaf new-tree default.
+    const next = calculatePracticeGrowth({ ...createInitialTreeState(), leafCount: 16 }, makePractice(20, 'focused', ['assigned_section', 'rhythm_improved']))
     expect(next.updatedState.leafCount).toBe(16)
   })
 

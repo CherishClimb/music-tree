@@ -13,7 +13,7 @@ import { countDailyPracticeRecords, MAX_DAILY_PRACTICE_RECORDS, selectDailyPract
 import { replayHealth } from '../domain/health'
 import { createLeafGrowthEvent, selectLeafState, type LeafGrowthEvent } from '../domain/leafGrowth'
 import { evaluateLeafRewardEligibility, normalizeLeafRewardConfig, type LeafRewardConfig } from '../domain/leafReward'
-import { INITIAL_EARNED_LEAF_COUNT, INITIAL_LEAF_BASELINE_VERSION } from '../domain/initialLeafBaseline'
+import { INITIAL_EARNED_LEAF_COUNT, INITIAL_LEAF_BASELINE_VERSION, type InitialLeafBaselineVersion } from '../domain/initialLeafBaseline'
 import { appliedLeafPunishmentLoss, LeafPunishmentDataError, reconcileLeafPunishmentLedger, shiftPunishmentDate, validateLeafPunishmentLedger, type LeafPunishmentLedger } from './leafPunishmentLedger'
 
 import { isCreatureId, type CreatureId } from '../domain/creatures/creatureCatalog'
@@ -48,7 +48,7 @@ export type PersistedState = {
   leafGrowthEvents: LeafGrowthEvent[]
   migrationBaseEarnedLeafCount: number
   rewardReminderBaselineLeafCount: number
-  initialLeafBaselineVersion?: typeof INITIAL_LEAF_BASELINE_VERSION
+  initialLeafBaselineVersion?: InitialLeafBaselineVersion
   // Missing in older local snapshots; only explicit activation starts the clock.
   leafPunishment?: LeafPunishmentLedger | null
 }
@@ -112,32 +112,9 @@ const LEGACY_AVATAR_IDS: Record<string, AvatarId> = {
   unicorn: 'rainbow_unicorn',
 }
 const HOMEWORK_TYPES: HomeworkItemType[] = ['piece', 'scale', 'rhythm', 'technique', 'other']
-const LEGACY_DEMO_PRACTICE_IDS = ['practice_001', 'practice_002', 'practice_003', 'practice_004', 'practice_005', 'practice_006']
-const LEGACY_DEMO_HOMEWORK_IDS = ['homework_item_001', 'homework_item_002', 'homework_item_003']
-const idsEqual = (values: unknown, expected: string[]) => Array.isArray(values) && values.map((item) => isObject(item) ? item.id : undefined).sort().join('|') === [...expected].sort().join('|')
-const emptyArray = (value: unknown) => Array.isArray(value) && value.length === 0
-const isUntouchedPreviousFresh12 = (value: Record<string, unknown>) => {
-  if (value.leafPunishment) return false
-  if (value.initialLeafBaselineVersion !== 1 || value.migrationBaseEarnedLeafCount !== 12 || value.rewardReminderBaselineLeafCount !== 12) return false
-  if (!isObject(value.treeState) || JSON.stringify(value.treeState) !== JSON.stringify({ ...createInitialTreeState(), leafCount: 12 })) return false
-  if (!isObject(value.childProfile) || JSON.stringify(value.childProfile) !== JSON.stringify({ id: 'child_001', displayName: 'Lucy', avatarId: 'ice_princess' })) return false
-  if (!Array.isArray(value.rewards) || JSON.stringify(value.rewards) !== JSON.stringify(defaultRewards)) return false
-  if (!isObject(value.rewardProgress) || value.rewardProgress.childId !== 'child_001' || !emptyArray(value.rewardProgress.rewardPracticeDates) || !emptyArray(value.rewardProgress.rewardCompletedPieceIds) || !emptyArray(value.rewardProgress.rewardHighestTeacherEvaluationIds)) return false
-  return ['practiceRecords', 'homeworkItems', 'teacherEvaluations', 'lessonEvaluations', 'completedPieces', 'concerts', 'specialFruits', 'stageEntrySnapshots', 'learningCycles', 'rewardReminders', 'vacationPeriods', 'rootAwards', 'parentRewards', 'leafGrowthEvents'].every((key) => emptyArray(value[key]))
-}
-const isUntouchedLegacyDemo29 = (value: Record<string, unknown>) => {
-  if (value.leafPunishment) return false
-  if (value.initialLeafBaselineVersion !== undefined || !isObject(value.treeState) || value.treeState.leafCount !== 29) return false
-  if (value.migrationBaseEarnedLeafCount !== undefined && value.migrationBaseEarnedLeafCount !== 29) return false
-  if (value.rewardReminderBaselineLeafCount !== undefined && value.rewardReminderBaselineLeafCount !== 29) return false
-  if (!isObject(value.childProfile) || value.childProfile.id !== 'child_001' || value.childProfile.displayName !== 'Lucy') return false
-  if (!idsEqual(value.practiceRecords, LEGACY_DEMO_PRACTICE_IDS) || !idsEqual(value.homeworkItems, LEGACY_DEMO_HOMEWORK_IDS) || !idsEqual(value.completedPieces, ['completed_piece_001'])) return false
-  return ['teacherEvaluations', 'lessonEvaluations', 'concerts', 'specialFruits', 'stageEntrySnapshots', 'learningCycles', 'rewardReminders', 'vacationPeriods', 'rootAwards', 'parentRewards', 'leafGrowthEvents'].every((key) => emptyArray(value[key]))
-}
 const withProfileDefaults = (value: unknown): unknown => {
-  if (!isObject(value) || !isObject(value.childProfile)) return value
-  if (isUntouchedLegacyDemo29(value)) value = { ...value, treeState: { ...(value.treeState as Record<string, unknown>), leafCount: INITIAL_EARNED_LEAF_COUNT }, migrationBaseEarnedLeafCount: INITIAL_EARNED_LEAF_COUNT, rewardReminderBaselineLeafCount: INITIAL_EARNED_LEAF_COUNT, initialLeafBaselineVersion: INITIAL_LEAF_BASELINE_VERSION }
-  if (isObject(value) && isUntouchedPreviousFresh12(value)) value = { ...value, treeState: { ...(value.treeState as Record<string, unknown>), leafCount: INITIAL_EARNED_LEAF_COUNT }, migrationBaseEarnedLeafCount: INITIAL_EARNED_LEAF_COUNT, rewardReminderBaselineLeafCount: INITIAL_EARNED_LEAF_COUNT, initialLeafBaselineVersion: INITIAL_LEAF_BASELINE_VERSION }
+  // Baselines are never rewritten here: every saved tree keeps its stored values (12, 16, 29 …).
+  // Only absent fields are filled below, from the tree's own saved leaf count.
   if (!isObject(value) || !isObject(value.childProfile)) return value
   const avatarId = isAvatarId(value.childProfile.avatarId)
     ? value.childProfile.avatarId

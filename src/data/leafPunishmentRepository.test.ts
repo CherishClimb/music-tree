@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFreshState, createLocalRepository, parseBackup, STORAGE_KEY, type PersistedState } from './localRepository'
+import { legacyFresh16 } from '../test/fixtures/legacyBaselines'
 import { isMeaningfulLocalState, validateCloudState } from './cloudState'
 
 class MemoryStorage {
@@ -16,7 +17,8 @@ const snapshot = (repository: ReturnType<typeof createLocalRepository>): Persist
 const latest = (event: NonNullable<PersistedState['leafPunishment']>['events'][number]) => event.revisions[event.revisions.length - 1]
 function setup(leaves = 16, timeZone = 'UTC') {
   const storage = new MemoryStorage()
-  const state = createFreshState()
+  // An existing tree (literal 16-leaf fixture), independent of the new-tree default.
+  const state = legacyFresh16()
   state.migrationBaseEarnedLeafCount = leaves
   state.treeState.leafCount = leaves
   storage.setItem(STORAGE_KEY, JSON.stringify(state))
@@ -26,12 +28,14 @@ function setup(leaves = 16, timeZone = 'UTC') {
 
 describe('explicit persisted leaf punishment', () => {
   it('keeps legacy snapshots inactive and activates prospectively exactly once', () => {
-    const old: Partial<PersistedState> = createFreshState()
+    const fresh: Partial<PersistedState> = createFreshState()
+    delete fresh.leafPunishment
+    expect(isMeaningfulLocalState(fresh as PersistedState)).toBe(false)
+    const old: Partial<PersistedState> = legacyFresh16()
     delete old.leafPunishment
     const json = JSON.stringify(old)
     expect(parseBackup(json)).toEqual({ ...old, leafPunishment: null })
     expect(validateCloudState(old)).toEqual(old)
-    expect(isMeaningfulLocalState(old as PersistedState)).toBe(false)
     const storage = new MemoryStorage()
     storage.setItem(STORAGE_KEY, json)
     const repository = createLocalRepository(storage, 'UTC')

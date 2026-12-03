@@ -7,7 +7,8 @@ import MusicTreeApp from '../App'
 import { CloudGate } from '../cloud/CloudGate'
 import { CloudConflictError, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
 import { RepositoryProvider } from './RepositoryProvider'
-import { createFreshState, createLocalRepository, STORAGE_KEY, type LocalRepository } from './localRepository'
+import { createFreshState, createLocalRepository, STORAGE_KEY, type LocalRepository, type PersistedState } from './localRepository'
+import { legacyFresh16 } from '../test/fixtures/legacyBaselines'
 
 // The repository each test injects is provided to App per mount.
 const injected = { repository: null as LocalRepository | null }
@@ -15,8 +16,8 @@ const App = () => <RepositoryProvider repository={injected.repository!}><MusicTr
 vi.mock('../lib/supabase', () => ({ supabase: null }))
 
 const clock = (instant: string) => vi.setSystemTime(new Date(instant))
-function setup() {
-  const values = new Map<string, string>()
+function setup(saved?: PersistedState) {
+  const values = new Map<string, string>(saved ? [[STORAGE_KEY, JSON.stringify(saved)]] : [])
   const storage = {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: vi.fn((key: string, value: string) => { values.set(key, value) }),
@@ -40,7 +41,8 @@ describe('App punishment lifecycle integration', () => {
   })
 
   it('activates once under StrictMode and refreshes the App through repository notifications', () => {
-    const { repository, storage } = setup()
+    // An existing 16-leaf tree (literal fixture), independent of the new-tree default.
+    const { repository, storage } = setup(legacyFresh16())
     const view = render(<StrictMode><App /></StrictMode>)
     expect(repository.getLeafPunishmentLedger()!.startDate).toBe('2026-10-02')
     expect(storage.setItem).toHaveBeenCalledTimes(1)

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startLeafPunishmentLifecycle } from './leafPunishmentLifecycle'
-import { createDemoState, createFreshState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { createDemoState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { legacyFresh16 } from '../test/fixtures/legacyBaselines'
 
 class MemoryStorage {
   values = new Map<string, string>()
@@ -11,7 +12,8 @@ class MemoryStorage {
 }
 const clock = (instant: string) => vi.setSystemTime(new Date(instant))
 const stops: (() => void)[] = []
-const setup = (timeZone = 'UTC', initial = createFreshState()) => {
+// Default: an existing 16-leaf tree (literal fixture), independent of the new-tree default.
+const setup = (timeZone = 'UTC', initial = legacyFresh16()) => {
   const storage = new MemoryStorage()
   storage.setItem(STORAGE_KEY, JSON.stringify(initial))
   const random = vi.fn(() => 0)
@@ -143,7 +145,7 @@ describe('punishment app lifecycle', () => {
   })
 
   it('retains historical corrections on same-day focus and restart, without debt', () => {
-    const initial = createFreshState()
+    const initial = legacyFresh16()
     initial.migrationBaseEarnedLeafCount = 3
     initial.treeState.leafCount = 3
     const { repository, storage } = setup('UTC', initial)

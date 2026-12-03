@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createDemoState, createFreshState, createLocalRepository, STORAGE_KEY, type PersistedState } from './localRepository'
+import { createLocalRepository, STORAGE_KEY, type PersistedState } from './localRepository'
+import { legacyFresh16, savedDemo16, seedSnapshot } from '../test/fixtures/legacyBaselines'
 import { createCreatureCollection, unlockEarnedCreatures } from '../domain/creatures/creatureCollection'
 
 class MemoryStorage {
@@ -16,7 +17,7 @@ afterEach(() => vi.useRealTimers())
 
 describe('Phase 2B.1 local persistence boundary', () => {
   it('accepts an optional legacy field without starting the clock on load or reads', () => {
-    const legacy: PersistedState = createFreshState()
+    const legacy: PersistedState = legacyFresh16()
     delete legacy.leafPunishment
     const storage = new MemoryStorage()
     storage.setItem(STORAGE_KEY, JSON.stringify(legacy))
@@ -36,7 +37,7 @@ describe('Phase 2B.1 local persistence boundary', () => {
   })
 
   it('preserves populated growth history, health, stages, reminders and creatures exactly', () => {
-    const saved = createDemoState()
+    const saved = savedDemo16()
     saved.leafGrowthEvents = Array.from({ length: 20 }, (_, index) => ({
       id: `leaf_${index}`, childId: saved.childProfile.id, date: `2026-09-${String(index + 1).padStart(2, '0')}`,
       sourceWater: 3, sourceHealth: 59, createdAt: '2026-09-30T12:00:00Z',
@@ -99,7 +100,7 @@ describe('Phase 2B.1 local persistence boundary', () => {
     ['America/Los_Angeles', '2026-10-02T00:30:00Z', '2026-10-02', '2026-10-05T06:59:59Z', '2026-10-05T07:00:00Z'],
   ])('retains activation in %s when UTC and local dates differ', (zone, activatedAt, startDate, beforeMidnight, afterMidnight) => {
     clock(activatedAt)
-    const storage = new MemoryStorage()
+    const storage = seedSnapshot(new MemoryStorage())
     const repository = createLocalRepository(storage, zone)
     const activated = repository.activateLeafPunishment()
     expect(activated).toMatchObject({ activatedAt: new Date(activatedAt).toISOString(), startDate, timeZone: zone })

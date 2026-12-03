@@ -58,8 +58,10 @@ Later blocks may consume newly available leaves normally.
 The existing localStorage key, backup version and cloud schema version stay 1.
 Fresh/demo states have a null ledger. Missing legacy fields normalize to null;
 migration never invents an activation date. Existing baselines and award history
-are retained under the existing legacy migration rules. Active ledgers are not
-mistaken for untouched demo/fresh states.
+are retained exactly as stored: since MUSIC-TREE-INITIAL-TWO-LEAVES-IMPL-001 no
+load, import or cloud hydration rewrites a saved baseline (the former one-time
+untouched 12/29 -> 16 upgrade is frozen; already upgraded 16-leaf trees stay 16).
+Only an absent baseline field is filled once from the tree's own saved leaf count.
 
 Backup parsing validates ledger versions, activation boundary/timezone, event
 identities, unique IDs, amounts, revision identities and checkpoint boundaries.
@@ -208,8 +210,9 @@ then makes restored leaves visible. Reloads and stage changes preserve the loss.
 
 `earnedLeafCount` and the stored `treeState.leafCount` remain lifetime totals for
 growth, reward reminders and creature progression. Tree UI supplies the derived
-remaining count to the renderer. New profiles retain the 16-leaf baseline, and
-the original leaf award rules, artwork, animations and stage layout are unchanged.
+remaining count to the renderer. Genuinely new trees start with 2 initial leaves
+(baseline marker 3); existing trees keep their stored baseline (12, 16, 29 or any
+other value). The original leaf award rules, artwork, animations and stage layout are unchanged.
 No new lifecycle work, settings, manual leaf rewards, Story or creature behavior
 is added in this phase.
 

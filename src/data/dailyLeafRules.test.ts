@@ -4,6 +4,7 @@ import { validateCloudState } from './cloudState'
 import { createCloudSync } from './cloudSync'
 import type { CloudMusicTreeRepository, CloudState } from './cloudMusicTreeRepository'
 import type { PracticeRecord } from '../domain/types'
+import { seedSnapshot } from '../test/fixtures/legacyBaselines'
 
 class MemoryStorage {
   values = new Map<string, string>()
@@ -40,7 +41,8 @@ describe('final Water and permanent leaf rules', () => {
     [15, 'focused', 'breakthrough', 3, 1],
     [20, 'focused', 'breakthrough', 3, 1],
   ] as const)('%s minutes / %s / %s -> Water %s, leaves %s', (minutes, quality, improvement, water, leaves) => {
-    const repository = createLocalRepository(new MemoryStorage(), 'UTC')
+    // An existing 16-leaf tree (literal fixture), independent of the new-tree default.
+    const repository = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC')
     const result = repository.savePracticeRecord(input({ minutes, quality, improvement }))
     expect(result.dailyWater).toBe(water)
     expect(repository.getDailyWater('2026-10-05')).toBe(water)
@@ -110,7 +112,7 @@ describe('final Water and permanent leaf rules', () => {
   })
 
   it('never deletes an earned leaf after reducing minutes, quality or improvement', () => {
-    const repository = createLocalRepository(new MemoryStorage(), 'UTC')
+    const repository = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC')
     const record = repository.savePracticeRecord(input({ quality: 'focused' })).record
     const events = repository.getLeafGrowthEvents()
     repository.updatePracticeRecord(record.id, input({ minutes: 1, quality: 'difficult' }))
@@ -177,7 +179,7 @@ describe('final Water and permanent leaf rules', () => {
   })
 
   it('persists historical leaf IDs and actual source Water through reload, backup, cloud hydration and Health recovery', () => {
-    const storage = new MemoryStorage()
+    const storage = seedSnapshot(new MemoryStorage())
     const repository = createLocalRepository(storage, 'UTC')
     repository.savePracticeRecord(input({ minutes: 3, improvement: 'breakthrough' }))
     const events = repository.getLeafGrowthEvents()

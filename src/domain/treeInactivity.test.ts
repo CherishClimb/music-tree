@@ -16,7 +16,7 @@ describe('tree inactivity presentation', () => {
   })
 
   it('does not suppress leaves from inactivity alone and may reduce glow', () => {
-    const state = { ...createInitialTreeState(), stage: 3, branchLevel: 4, fruitCount: 2, completedPieces: ['piece_1'], lastPracticeDate: '2026-08-01' }
+    const state = { ...createInitialTreeState(), leafCount: 16, stage: 3, branchLevel: 4, fruitCount: 2, completedPieces: ['piece_1'], lastPracticeDate: '2026-08-01' }
     const shown = deriveInactivityTreeState(state, '2026-08-11')
     expect(shown.creatureState).toBe('nibbling')
     expect(shown.leafCount).toBe(state.leafCount)

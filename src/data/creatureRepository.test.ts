@@ -4,6 +4,7 @@ import { isMeaningfulLocalState, validateCloudState } from './cloudState'
 import { createCloudSync } from './cloudSync'
 import type { CloudMusicTreeRepository, CloudState } from './cloudMusicTreeRepository'
 import { CREATURE_CATALOG } from '../domain/creatures/creatureCatalog'
+import { legacyFresh16, seedSnapshot } from '../test/fixtures/legacyBaselines'
 
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-20T12:00:00.000Z')) })
 afterEach(() => vi.useRealTimers())
@@ -23,7 +24,8 @@ const earnLeaves = (repository: ReturnType<typeof createLocalRepository>, from: 
   for (let day = from; day <= to; day += 1) repository.savePracticeRecord(practice(day))
 }
 function oldState(permanentCount = 27) {
-  const state: Partial<PersistedState> = createFreshState()
+  // A saved 16-leaf tree (literal fixture) plus old award events.
+  const state: Partial<PersistedState> = legacyFresh16()
   delete state.creatureCollection
   state.leafGrowthEvents = Array.from({ length: permanentCount - 16 }, (_, index) => ({
     id: 'old-leaf-' + index, childId: 'child_001', date: '2026-09-' + String(index + 1).padStart(2, '0'),
@@ -35,8 +37,8 @@ function oldState(permanentCount = 27) {
 }
 
 describe('persisted creature rewards', () => {
-  it('starts fresh on the fixed schedule: none through 29, first at 30, second at 35', () => {
-    const repository = createLocalRepository(new MemoryStorage(), 'UTC', () => 0)
+  it('an untouched 16-leaf tree follows the fixed schedule: none through 29, first at 30, second at 35', () => {
+    const repository = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC', () => 0)
     expect(repository.getCreatureCollection()).toEqual({ baselinePermanentLeafCount: 0, ownedCreatures: [] })
     expect(repository.getCreatureProgress().newLeaves).toBe(16)
     for (let day = 1; day <= 13; day += 1) {
@@ -49,6 +51,19 @@ describe('persisted creature rewards', () => {
     earnLeaves(repository, 15, 19)
     expect(repository.getCreatureCollection().ownedCreatures).toHaveLength(2)
     expect(repository.getLeafGrowthEvents()).toHaveLength(19)
+  })
+
+  it('a new 2-leaf tree reaches its first friend at 30 total leaves after 28 award days', () => {
+    vi.setSystemTime(new Date('2026-10-31T12:00:00.000Z'))
+    const repository = createLocalRepository(new MemoryStorage(), 'UTC', () => 0)
+    expect(repository.getCreatureCollection()).toEqual({ baselinePermanentLeafCount: 0, ownedCreatures: [] })
+    expect(repository.getCreatureProgress().newLeaves).toBe(2)
+    earnLeaves(repository, 1, 27)
+    expect(repository.getLeafState().earnedLeafCount).toBe(29)
+    expect(repository.getCreatureCollection().ownedCreatures).toHaveLength(0)
+    repository.savePracticeRecord(practice(28))
+    expect(repository.getLeafState().earnedLeafCount).toBe(30)
+    expect(repository.getCreatureCollection().ownedCreatures).toHaveLength(1)
   })
 
   it('migrates 42 permanent leaves with zero rewards, preserving the old data', () => {
@@ -113,7 +128,7 @@ describe('persisted creature rewards', () => {
   })
 
   it('keeps exact IDs and timestamps after reload, recalculation and backup round trips', () => {
-    const storage = new MemoryStorage()
+    const storage = seedSnapshot(new MemoryStorage())
     const random = vi.fn(() => 0.999)
     const repository = createLocalRepository(storage, 'UTC', random)
     earnLeaves(repository, 1, 14)
@@ -157,7 +172,7 @@ describe('persisted creature rewards', () => {
     delete legacy.creatureCollection
     const parsed = parseBackup(JSON.stringify(legacy))
     expect(isMeaningfulLocalState(parsed)).toBe(false)
-    const repository = createLocalRepository(new MemoryStorage(), 'UTC', () => 0)
+    const repository = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC', () => 0)
     earnLeaves(repository, 1, 14)
     const before = repository.exportBackupJson()
     const invalid = JSON.parse(before) as PersistedState
@@ -174,7 +189,7 @@ describe('persisted creature rewards', () => {
     const random = vi.fn(() => 0)
     const repository = createLocalRepository(storage, 'UTC', random)
     let remote: CloudState = {
-      music_tree_id: 'tree-a', schema_version: 1, state: createFreshState(), updated_at: '2026-10-20T10:00:00.000Z',
+      music_tree_id: 'tree-a', schema_version: 1, state: legacyFresh16(), updated_at: '2026-10-20T10:00:00.000Z',
     }
     const cloud = {
       findMusicTreeForUser: vi.fn(async () => ({ id: 'tree-a', owner_user_id: 'owner-a', name: 'Music Tree' })),

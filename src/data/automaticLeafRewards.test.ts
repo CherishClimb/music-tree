@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFreshState, createLocalRepository, STORAGE_KEY } from './localRepository'
+import { seedSnapshot } from '../test/fixtures/legacyBaselines'
 import type { LeafRewardConfig } from '../domain/leafReward'
 import type { PracticeRecord } from '../domain/types'
 
@@ -46,7 +47,8 @@ describe('configurable automatic leaf awards', () => {
     ['focused practice', only('rewardOnFocusedPractice'), input({ minutes: 12, quality: 'focused' })],
     ['breakthrough', only('rewardOnBreakthrough'), input({ minutes: 1, improvement: 'breakthrough' })],
   ] as const)('automatically awards one leaf for enabled %s', (_name, config, practice) => {
-    const repository = createLocalRepository(new MemoryStorage(), 'UTC')
+    // An existing 16-leaf tree (literal fixture), independent of the new-tree default.
+    const repository = createLocalRepository(seedSnapshot(new MemoryStorage()), 'UTC')
     repository.updateLeafRewardConfig(config)
     repository.savePracticeRecord(practice)
     expect(repository.getLeafGrowthEvents()).toEqual([expect.objectContaining({ childId, date: activityDate })])
@@ -112,7 +114,7 @@ describe('configurable automatic leaf awards', () => {
 
   it('keeps a backdated award unique through reload and reverses the related punishment loss', () => {
     vi.setSystemTime(new Date('2026-10-01T12:00:00.000Z'))
-    const storage = new MemoryStorage()
+    const storage = seedSnapshot(new MemoryStorage())
     const repository = createLocalRepository(storage, 'UTC')
     repository.activateLeafPunishment()
     vi.setSystemTime(new Date('2026-10-05T12:00:00.000Z'))

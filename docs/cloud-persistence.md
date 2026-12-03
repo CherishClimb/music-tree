@@ -23,6 +23,8 @@ Implementation only: **do not deploy or migrate the phone until this change is r
 
 Confirmation rechecks cloud before writing. New tree IDs use the authenticated user's UUID as a deterministic primary key, so simultaneous first-device confirmations converge on one tree without a schema change. Previously existing tree IDs are reused. Initial states use INSERT, never UPSERT. A primary-key collision cannot overwrite a snapshot uploaded by another device. Multiple existing trees for one owner produce a load error rather than selecting one arbitrarily.
 
+"Untouched Fresh State" means a cache equal to the current new-tree state: since MUSIC-TREE-INITIAL-TWO-LEAVES-IMPL-001, 2 initial leaves with baseline marker 3. An untouched cache saved by an earlier build (16 leaves, an older 12-leaf tree or the old 29-leaf demo) is therefore an existing tree: it requires **Use this device's existing Music Tree** and is preserved as a safety copy before any cloud tree replaces it (PO decision D3). An older or rolled-back build likewise treats a 2-leaf cache as meaningful.
+
 "Local" above means this account's own scope (M1.1). Data from another account or from before M1.1 is never in that scope, is never offered for migration and is never uploaded. A scope whose owner marker names a different account is blocked before any repository is created (see [local data isolation](local-data-isolation.md)). Signing in alone never assigns local data to an account.
 
 ## Conflict and offline behavior

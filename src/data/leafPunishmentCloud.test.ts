@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createFreshState, createLocalRepository, STORAGE_KEY, type PersistedState } from './localRepository'
+import { legacyFresh16 } from '../test/fixtures/legacyBaselines'
 import { createCloudSync } from './cloudSync'
 import { latestSafetyCopy } from './cloudLocalCache'
 import { CloudConflictError, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
@@ -17,7 +18,8 @@ const settle = () => vi.advanceTimersByTimeAsync(0)
 async function harness() {
   const storage = new MemoryStorage()
   const repository = createLocalRepository(storage, 'UTC')
-  let remote: CloudState = { music_tree_id: 'tree', state: createFreshState(), schema_version: 1, updated_at: '2026-10-01T12:00:00.000Z' }
+  // The cloud tree is an existing 16-leaf tree (literal fixture), independent of the new-tree default.
+  let remote: CloudState = { music_tree_id: 'tree', state: legacyFresh16(), schema_version: 1, updated_at: '2026-10-01T12:00:00.000Z' }
   const cloud = {
     findMusicTreeForUser: vi.fn(async () => ({ id: 'tree', owner_user_id: 'owner', name: 'Music Tree' })),
     createMusicTreeForUser: vi.fn(),

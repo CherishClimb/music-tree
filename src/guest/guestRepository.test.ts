@@ -6,6 +6,7 @@ import { createScopedStorage, type StorageLike } from '../storage/scopedStorage'
 import { createRecordingStorage, guestPrefix, populatedSnapshot, positionsJson, sentinel } from '../test/fixtures/populatedContexts'
 import { createSaveTracker } from './saveTracker'
 import { createGuestRepositoryOpener, NEUTRAL_GUEST_NAME, observeReads, openGuestRepository } from './guestRepository'
+import { legacyFresh12, legacyFresh16 } from '../test/fixtures/legacyBaselines'
 
 const GUEST = { kind: 'guest' } as const
 const guestKey = () => guestPrefix() + STORAGE_KEY
@@ -89,6 +90,24 @@ describe('observeReads (N9)', () => {
 })
 
 describe('openGuestRepository (A.2/A.3)', () => {
+  it('a new guest tree starts with 2 leaves (marker 3); existing 16- and 12-leaf guest trees keep their stored counts', () => {
+    const base = createRecordingStorage()
+    const fresh = openGuestRepository(createScopedStorage(base, GUEST), 1)
+    if (fresh.kind !== 'ready') throw new Error('expected ready')
+    expect(fresh.repository.getLeafState().earnedLeafCount).toBe(2)
+    expect(JSON.parse(base.values.get(guestKey())!)).toMatchObject({ migrationBaseEarnedLeafCount: 2, initialLeafBaselineVersion: 3 })
+    for (const [fixture, leaves] of [[legacyFresh16, 16], [legacyFresh12, 12]] as const) {
+      const existing = createRecordingStorage()
+      const stored = JSON.stringify(fixture())
+      existing.values.set(guestKey(), stored)
+      const opened = openGuestRepository(createScopedStorage(existing, GUEST), 1)
+      if (opened.kind !== 'ready') throw new Error('expected ready')
+      expect(opened.repository.getLeafState().earnedLeafCount).toBe(leaves)
+      expect(opened.repository.getChildProfile().displayName).toBe('Lucy')
+      expect(existing.values.get(guestKey())).toBe(stored)
+    }
+  })
+
   it('N1: a confirmed-absent scope is initialized with the neutral name; createFreshState still says Lucy', () => {
     const base = createRecordingStorage()
     const opened = openGuestRepository(createScopedStorage(base, GUEST), 1)
