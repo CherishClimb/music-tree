@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { calculateLeafPunishmentLoss } from '../domain/leafPunishment'
 import { STAGE_TARGETS } from '../domain/stageProgressionEngine'
 import {
-  advanceToBeat, buildScene, createStoryBuilder, createStorySession, FINAL_DAY, HOLIDAY_DAYS, isPracticeDay,
-  LEAF_RULE_ACTIVATION_DAY, MISSED_DAYS, SCENE_BEATS, STORY_SCENE_COUNT, type SceneFrame, type StorySession,
+  advanceToBeat, AUTOPLAY_LIMIT_MS, beatDuration, buildScene, createStoryBuilder, createStorySession, FINAL_DAY, HOLIDAY_DAYS, isPracticeDay,
+  LAST_BEAT, LEAF_RULE_ACTIVATION_DAY, MISSED_DAYS, SCENE_BEATS, SCENE_DURATIONS_MS, STORY_BEATS, STORY_SCENE_COUNT, type SceneFrame, type StorySession,
 } from './growthTimeline'
 
 const TITLE = 'Family movie night'
@@ -18,33 +18,33 @@ const requirement = (frame: SceneFrame, id: string) => frame.requirements.find((
 describe('C-R1-b engine fidelity (T10)', () => {
   const session = createStorySession(TITLE)
   const scenes = buildAll(session)
-  const [[start], [day1, day8, day18], [day19, day41, day78], [day123, day124, day125], [day135, day136], [day141, day143], [day160, day179]] = scenes
+  const [[start], [day1, day8, day18], [day39, day41, day78], [day123, day124, day125], [day135, day136], [day141, day143], [day160, day179]] = scenes
   const snapshots = session.repository.getStageEntrySnapshots()
 
   it('builds seven scenes with the planned beats and pretend dates (day 1 is a Monday)', () => {
     expect(STORY_SCENE_COUNT).toBe(7)
-    expect(scenes.map((frames) => frames.map((frame) => frame.day))).toEqual([[1], [1, 8, 18], [19, 41, 78], [123, 124, 125], [135, 136], [141, 143], [160, 179]])
+    expect(scenes.map((frames) => frames.map((frame) => frame.day))).toEqual([[1], [1, 8, 18], [39, 41, 78], [123, 124, 125], [135, 136], [141, 143], [160, 179]])
     expect(start.date).toBe('2026-03-02')
     expect(new Date(`${start.date}T12:00:00Z`).getUTCDay()).toBe(1)
   })
 
-  it('scene 1: Stage 1, 16 leaves, no friend, before any practice', () => {
-    expect(start).toMatchObject({ stage: 1, visibleLeaves: 16, friendsOwned: 0, water: 0, fruitCount: 0, appliedLoss: 0 })
+  it('scene 1: Stage 1, 2 leaves, no friend, before any practice', () => {
+    expect(start).toMatchObject({ stage: 1, visibleLeaves: 2, friendsOwned: 0, water: 0, fruitCount: 0, appliedLoss: 0 })
   })
 
   it('scene 2: practice gives water 3/3 and permanent leaves, but practice alone does not unlock Stage 2', () => {
-    expect(day1).toMatchObject({ water: 3, visibleLeaves: 17, stage: 1 })
+    expect(day1).toMatchObject({ water: 3, visibleLeaves: 3, stage: 1 })
     expect(day8.visibleLeaves).toBeGreaterThan(day1.visibleLeaves)
-    expect(day18).toMatchObject({ stage: 1, visibleLeaves: 29, friendsOwned: 0, completedPieces: 0 })
+    expect(day18).toMatchObject({ stage: 1, visibleLeaves: 15, friendsOwned: 0, completedPieces: 0 })
     expect(requirement(day18, 'elapsed-days')).toEqual({ id: 'elapsed-days', actual: 17, required: 30 })
     expect(requirement(day18, 'practice-days')).toEqual({ id: 'practice-days', actual: 13, required: 18 })
     expect(requirement(day18, 'learning-cycles')).toEqual({ id: 'learning-cycles', actual: 0, required: 4 })
     expect(requirement(day18, 'completed-pieces')).toEqual({ id: 'completed-pieces', actual: 0, required: 8 })
   })
 
-  it('scene 3: the first friend arrives on day 19 at 30 leaves; Stage 2 on day 41 and Stage 3 on day 78', () => {
-    expect(day19).toMatchObject({ visibleLeaves: 30, friendsOwned: 1, stage: 1 })
-    expect(day19.arrival?.creatureId).toBe('bellwing-bird')
+  it('scene 3: the first friend arrives on day 39 at 30 leaves; Stage 2 on day 41 and Stage 3 on day 78', () => {
+    expect(day39).toMatchObject({ visibleLeaves: 30, friendsOwned: 1, stage: 1 })
+    expect(day39.arrival?.creatureId).toBe('bellwing-bird')
     expect(day18.arrival).toBeNull()
     expect(day41.stage).toBe(2)
     expect(day78.stage).toBe(3)
@@ -138,7 +138,7 @@ describe('fresh sessions (T11)', () => {
     while (!builder.work(1, () => true)) units += 1
     expect(units).toBeGreaterThan(5)
     expect(builder.scene(0)).toHaveLength(1)
-    expect(builder.scene(1)!.map((frame) => frame.visibleLeaves)).toEqual([17, 22, 29])
+    expect(builder.scene(1)!.map((frame) => frame.visibleLeaves)).toEqual([3, 8, 15])
     expect(builder.scene(2)).toBeUndefined()
     expect(builder.builtCount()).toBe(2)
   })
@@ -158,4 +158,16 @@ describe('leaf-rule activation day (documented deviation from plan §4.1)', () =
     // Award and claim times come from the same pretend clock, so they match too.
     expect(withoutIds(late)).toEqual(withoutIds(early))
   }, 120_000)
+})
+
+describe('presentation timing (WELCOME-DEMO-REFINE-001)', () => {
+  it('16 beats over the 7 scenes; the beat timers before the final beat total 13.1 s, inside the 15 s limit', () => {
+    expect(STORY_BEATS).toHaveLength(16)
+    expect(SCENE_DURATIONS_MS).toHaveLength(STORY_SCENE_COUNT)
+    const toFinal = Array.from({ length: LAST_BEAT }, (_, index) => beatDuration(index))
+    expect(toFinal.reduce((sum, value) => sum + value, 0)).toBe(13_100)
+    expect(toFinal.reduce((sum, value) => sum + value, 0)).toBeLessThanOrEqual(AUTOPLAY_LIMIT_MS)
+    // Every beat stays long enough for the 600 ms stage cross-fade to finish.
+    for (let index = 0; index <= LAST_BEAT; index += 1) expect(beatDuration(index)).toBeGreaterThanOrEqual(850)
+  })
 })

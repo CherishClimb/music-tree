@@ -48,6 +48,14 @@ describe('growth story source isolation (static)', () => {
 })
 
 describe('growth story stylesheet (static)', () => {
+  it('Growth Story UI Correction: the day indicator has no dashed border, box or warning colours', async () => {
+    const text = await readSource('./growthStory.css')
+    // The amber change highlight (stage/friends) is a separate, unchanged element.
+    expect(text).not.toMatch(/\.growth-story-pretend|dashed/)
+    const rule = text.match(/\.growth-story-day \{[^}]*\}/)![0]
+    expect(rule).not.toMatch(/border|background|padding/)
+  })
+
   it('keeps 44px controls, visible focus, a narrow layout and reduced motion; no infinite animation', async () => {
     const text = await readSource('./growthStory.css')
     expect(text).toMatch(/min-height: 44px/)

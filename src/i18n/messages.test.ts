@@ -36,6 +36,42 @@ describe('M1.2 message dictionary completeness (V29)', () => {
     expect(MESSAGES.en.signInDiscardConfirm).toBe('This tab has changes that are not saved on this browser. Signing in now closes the guest tree and discards them; they are not moved to the account. Your last saved guest progress stays on this browser. Choose Cancel to keep them and export them first.')
   })
 
+  it('Welcome Page Refinement: the English heading, tagline and sync note are the PO-approved wording; the description and Discover are gone', () => {
+    expect(MESSAGES.en.welcomeTitle).toBe('A Music Tree, waiting just for you')
+    // PO-approved translations of the heading.
+    expect(MESSAGES.de.welcomeTitle).toBe('Ein Musikbaum wartet nur auf dich')
+    expect(MESSAGES.zh.welcomeTitle).toBe('一棵属于你的音乐树，正等着你。')
+    expect(MESSAGES.en.welcomeTagline).toBe('Let your music make it bloom.')
+    expect(MESSAGES.en.accountSyncNote).toBe('Create an account to keep your account tree synced across devices. Guest progress is not transferred automatically.')
+    expect(MESSAGES.en.localOnlyBody).toBe('A guest tree is kept only in this browser on this device. Clearing browser data removes it. Nothing is sent to an account.')
+    for (const locale of LOCALES) {
+      expect('discoverMagic' in MESSAGES[locale]).toBe(false)
+      expect('welcomeLead' in MESSAGES[locale]).toBe(false)
+    }
+  })
+
+  it('Growth Story UI Correction: the opener is the PO wording and the day indicator is the day only', () => {
+    expect(MESSAGES.en.growthStoryOpen).toBe('Watch the Magic Unfold')
+    expect(MESSAGES.de.growthStoryOpen).toBe('Erlebe, wie sich der Zauber entfaltet')
+    expect(MESSAGES.zh.growthStoryOpen).toBe('见证魔法绽放')
+    expect(MESSAGES.en.growthStoryDay).toBe('Day {day}')
+    expect(MESSAGES.de.growthStoryDay).toBe('Tag {day}')
+    expect(MESSAGES.zh.growthStoryDay).toBe('第 {day} 天')
+    for (const locale of LOCALES) expect('growthStoryPretend' in MESSAGES[locale]).toBe(false)
+    // The demo explanation at the story's entry (Scene 1) is retained.
+    expect(MESSAGES.en.growthStory1Sub).toBe('About six months of pretend practice in 15 seconds.')
+  })
+
+  it.each(LOCALES)('%s: every interpolation token matches English, and no text still promises a one-minute story', (locale) => {
+    const tokens = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
+    for (const key of englishKeys) {
+      const k = key as keyof typeof MESSAGES.en
+      expect(tokens(MESSAGES[locale][k]), key).toEqual(tokens(MESSAGES.en[k]))
+    }
+    expect(Object.values(MESSAGES[locale]).join(' ')).not.toMatch(/one minute|einer Minute|一分钟/)
+    expect(MESSAGES[locale].growthStory1Sub).toMatch(/15/)
+  })
+
   it.each(LOCALES)('%s keeps the D6 warning and the D8 explanation', (locale) => {
     expect(MESSAGES[locale].useAccountWarning.length).toBeGreaterThan(10)
     expect(MESSAGES[locale].storageUnavailable.length).toBeGreaterThan(10)

@@ -2,6 +2,10 @@
 // creature art, a short caption, an engine-fed requirement strip and native
 // controls. It reads only plain frames from its own pretend session: never a
 // live repository, browser storage, the profile or the network.
+// WELCOME-DEMO-REFINE-001: every frame is prepared before autoplay starts, so
+// a playthrough reaches the final beat inside 15 s; large Stage and Leaves
+// counters and one highlighted change per beat sit beside the tree, and the
+// facts and requirement chips move into a "More details" disclosure.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CreatureIllustration } from '../components/creatures/CreatureIllustration'
 import { MusicTree } from '../components/tree/MusicTree'
@@ -17,6 +21,7 @@ import './growthStory.css'
 
 // Prefetch works in slices of this many milliseconds, then yields to the page.
 const PREFETCH_SLICE_MS = 12
+const LAST_SCENE = STORY_SCENE_COUNT - 1
 const REQUIREMENT_STRIP = ['elapsed-days', 'practice-days', 'learning-cycles', 'completed-pieces'] as const
 
 type Run = { id: number; builder: StoryBuilder }
@@ -87,6 +92,24 @@ function beatText(t: Messages, run: Run, index: number, frame: SceneFrame): Beat
   }
 }
 
+type BeatChange = { kind: 'start' | 'stage' | 'friends' | 'leaves-up' | 'leaves-down' | 'none'; text: string }
+
+/**
+ * The one highlighted change of a beat, from the beat's frame and the frame of
+ * the beat before it in story order (never interpolated): a new stage first,
+ * then a new music friend, then the change in visible leaves.
+ */
+function beatChange(t: Messages, frame: SceneFrame, previous: SceneFrame | undefined): BeatChange {
+  if (!previous) return { kind: 'start', text: t.growthStoryChangeStart }
+  if (frame.stage !== previous.stage) return { kind: 'stage', text: formatMessage(t.growthStoryChangeStage, { from: previous.stage, to: frame.stage }) }
+  const friends = frame.friendsOwned - previous.friendsOwned
+  if (friends > 0) return { kind: 'friends', text: formatMessage(t.growthStoryChangeFriends, { count: friends }) }
+  const leaves = frame.visibleLeaves - previous.visibleLeaves
+  if (leaves > 0) return { kind: 'leaves-up', text: formatMessage(t.growthStoryChangeLeavesUp, { count: leaves }) }
+  if (leaves < 0) return { kind: 'leaves-down', text: formatMessage(t.growthStoryChangeLeavesDown, { count: -leaves }) }
+  return { kind: 'none', text: t.growthStoryChangeNone }
+}
+
 /** Fills {name} with the English blueprint name, marked as English. */
 function withStageName(text: BeatText): ReactNode {
   if (!text.stageName) return text.caption
@@ -134,9 +157,14 @@ export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: Grow
   const rootRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<HTMLDivElement>(null)
   const focusAfterReplay = useRef(false)
+  // Where uninterrupted autoplay started: its beat and time. Each beat is due
+  // at a fixed offset from here, so render time never adds up (15 s limit).
+  const playAnchor = useRef<{ index: number; at: number } | null>(null)
 
   const target = frameAt(run, index)
   const ready = target !== undefined
+  // Autoplay starts only once every scene is built, so it never stalls.
+  const allBuilt = run.builder.builtCount() === STORY_SCENE_COUNT
   const isLast = index === LAST_BEAT
   const canPlay = !reducedMotion
 
@@ -158,34 +186,39 @@ export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: Grow
   if (reducedMotion && display.outgoing) setDisplay({ current: display.current, outgoing: null })
 
   // At most one beat timer while playing; cleared on pause, navigation,
-  // replay and unmount by this effect's cleanup.
+  // replay and unmount by this effect's cleanup. Pause, Back, Next, Replay,
+  // a hidden page and reduced motion all stop playing, which drops the anchor.
   useEffect(() => {
-    if (!playing || !ready || isLast) return
+    if (!playing || !ready || !allBuilt || isLast) {
+      if (!playing) playAnchor.current = null
+      return
+    }
+    const anchor = playAnchor.current ??= { index, at: performance.now() }
+    let due = anchor.at
+    for (let beat = anchor.index; beat <= index; beat += 1) due += beatDuration(beat)
     const timer = window.setTimeout(() => {
       setIndex(index + 1)
       if (index + 1 === LAST_BEAT) setPlaying(false)
-    }, beatDuration(index))
+    }, Math.max(0, due - performance.now()))
     return () => window.clearTimeout(timer)
-  }, [playing, ready, isLast, index, run])
+  }, [playing, ready, allBuilt, isLast, index, run])
 
-  // One cancellable prefetch timeout: builds the needed scene, else the next
-  // one, in small slices so the page stays responsive. It only touches this
-  // run's pretend session.
+  // One cancellable prefetch timeout: builds every remaining scene in story
+  // order (so the scene on screen comes first), in small slices so the page
+  // stays responsive. It only touches this run's pretend session.
   useEffect(() => {
-    const scene = STORY_BEATS[index].scene
-    const wanted = run.builder.scene(scene) ? Math.min(scene + 1, STORY_SCENE_COUNT - 1) : scene
-    if (run.builder.scene(wanted)) return
+    if (run.builder.scene(LAST_SCENE)) return
     let timer = 0
     const tick = () => {
       const started = performance.now()
       const before = run.builder.builtCount()
-      const done = run.builder.work(wanted, () => performance.now() - started > PREFETCH_SLICE_MS)
+      const done = run.builder.work(LAST_SCENE, () => performance.now() - started > PREFETCH_SLICE_MS)
       if (run.builder.builtCount() !== before) setBuilt(run.builder.builtCount())
       if (!done) timer = window.setTimeout(tick, 0)
     }
     timer = window.setTimeout(tick, 0)
     return () => window.clearTimeout(timer)
-  }, [run, index])
+  }, [run])
 
   // The cross-fade ends when the leaving tree's own fade ends (no timer).
   useEffect(() => {
@@ -230,23 +263,26 @@ export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: Grow
 
   const shown = display.current.frame
   const text = ready ? beatText(t, run, index, shown) : null
+  const change = ready ? beatChange(t, shown, index > 0 ? frameAt(run, index - 1) : undefined) : null
+  // Play was pressed before every scene was ready: say so instead of stalling silently.
+  const waiting = playing && !allBuilt
   const sceneOf = formatMessage(t.growthStorySceneOf, { scene: STORY_BEATS[index].scene + 1, total: STORY_SCENE_COUNT })
   const announcement = text ? `${sceneOf}. ${plainCaption(text)}` : `${sceneOf}. ${t.growthStoryPreparing}`
   const requirement = (id: string) => shown.requirements.find((item) => item.id === id)
   const slots = display.outgoing ? [display.outgoing, display.current] : [display.current]
 
-  return <div ref={rootRef} className="growth-story" lang={LANG_ATTRIBUTE[locale]} data-playing={playing ? 'true' : 'false'} data-reduced-motion={reducedMotion ? 'true' : 'false'}>
+  return <div ref={rootRef} className="growth-story" lang={LANG_ATTRIBUTE[locale]} data-beat={index} data-playing={playing ? 'true' : 'false'} data-reduced-motion={reducedMotion ? 'true' : 'false'}>
     <header className="growth-story-header">
       <h2 id="growth-story-title">{t.growthStoryOpen}</h2>
-      <p className="growth-story-pretend" role="note">{formatMessage(t.growthStoryPretend, { day: shown.day })}</p>
+      <p className="growth-story-day">{formatMessage(t.growthStoryDay, { day: shown.day })}</p>
       <p className="growth-story-count">{sceneOf}</p>
     </header>
     {/* The localized caption and requirement list describe the scene; the
         tree's built-in English label must not. */}
-    <div ref={sceneRef} className="growth-story-scene" aria-hidden="true">
+    <div ref={sceneRef} className="growth-story-scene" aria-hidden="true" data-busy={ready ? undefined : 'true'}>
       {slots.map(({ frame, slot }) => {
         const leaving = display.outgoing?.slot === slot
-        return <div key={slot} className={`growth-story-tree${leaving ? ' growth-story-leaving' : display.outgoing ? ' growth-story-entering' : ''}`} data-slot={slot}>
+        return <div key={slot} className={`growth-story-tree${leaving ? ' growth-story-leaving' : display.outgoing ? ' growth-story-entering' : ''}`} data-slot={slot} data-day={frame.day}>
           <MusicTree treeState={frame.visualTree} stage={frame.stage} parentRewards={frame.parentRewards} idPrefix={`${idPrefixBase}${slot}-`} />
         </div>
       })}
@@ -257,23 +293,38 @@ export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: Grow
         <CreatureIllustration creatureId={shown.arrival.creatureId} decorative />
       </div>}
     </div>
-    <div className="growth-story-text">
-      <p className="growth-story-caption">{text ? withStageName(text) : t.growthStoryPreparing}</p>
-      {text?.detail && <p className="growth-story-detail">{text.detail}</p>}
-      <p className="growth-story-facts">{formatMessage(t.growthStoryFacts, { stage: shown.stage, leaves: shown.visibleLeaves, fruits: shown.fruitCount, friends: shown.friendsOwned })}</p>
-      <ul className="growth-story-strip" aria-hidden="true">
-        {REQUIREMENT_STRIP.map((id) => {
-          const item = requirement(id)
-          return item && <li key={id} className={item.actual >= item.required ? 'met' : undefined}>
-            <span>{requirementLabel(t, id)}</span> <strong>{item.actual}/{item.required}</strong>
-          </li>
-        })}
-      </ul>
-      <div className="growth-story-visually-hidden">
-        <p id="growth-story-requirements">{t.growthStoryRequirements}</p>
-        <ul aria-labelledby="growth-story-requirements">
-          {shown.requirements.map((item) => <li key={item.id}>{formatMessage(t.growthStoryReqValue, { label: requirementLabel(t, item.id), actual: item.actual, required: item.required })}</li>)}
-        </ul>
+    <div className="growth-story-panel">
+      {/* Outside the artwork: the tree itself carries no numbers. Values are
+          the shown frame's; while a scene is still being prepared, none. */}
+      <dl className="growth-story-counters" data-day={ready ? shown.day : undefined}>
+        <div className="growth-story-counter"><dt>{t.growthStoryStageLabel}</dt><dd>{ready ? shown.stage : '…'}</dd></div>
+        <div className="growth-story-counter"><dt>{t.growthStoryLeavesLabel}</dt><dd>{ready ? shown.visibleLeaves : '…'}</dd></div>
+      </dl>
+      {change && <p className="growth-story-change" data-change={change.kind}>
+        <span className="growth-story-visually-hidden">{t.growthStoryChangeLabel}: </span>{change.text}
+      </p>}
+      <div className="growth-story-text">
+        <p className="growth-story-caption" data-day={ready ? shown.day : undefined}>{text ? withStageName(text) : t.growthStoryPreparing}</p>
+        {text?.detail && <p className="growth-story-detail">{text.detail}</p>}
+        {waiting && <p className="growth-story-loading">{t.growthStoryLoading}</p>}
+        <details className="growth-story-more">
+          <summary>{t.growthStoryMore}</summary>
+          <p className="growth-story-facts">{formatMessage(t.growthStoryFacts, { stage: shown.stage, leaves: shown.visibleLeaves, fruits: shown.fruitCount, friends: shown.friendsOwned })}</p>
+          <ul className="growth-story-strip" aria-hidden="true">
+            {REQUIREMENT_STRIP.map((id) => {
+              const item = requirement(id)
+              return item && <li key={id} className={item.actual >= item.required ? 'met' : undefined}>
+                <span>{requirementLabel(t, id)}</span> <strong>{item.actual}/{item.required}</strong>
+              </li>
+            })}
+          </ul>
+        </details>
+        <div className="growth-story-visually-hidden">
+          <p id="growth-story-requirements">{t.growthStoryRequirements}</p>
+          <ul aria-labelledby="growth-story-requirements">
+            {shown.requirements.map((item) => <li key={item.id}>{formatMessage(t.growthStoryReqValue, { label: requirementLabel(t, item.id), actual: item.actual, required: item.required })}</li>)}
+          </ul>
+        </div>
       </div>
     </div>
     {/* Announced on beat changes only; never by a timer alone. */}

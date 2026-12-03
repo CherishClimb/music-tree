@@ -49,7 +49,7 @@ vi.setConfig({ testTimeout: 60_000 })
 
 const t = MESSAGES.en
 const STORY = { name: t.growthStoryOpen }
-const WELCOME_HEADING = { name: 'Let their love of music grow.' }
+const WELCOME_HEADING = { name: 'A Music Tree, waiting just for you' }
 const APP_HEADING = { name: 'Magical winter practice' }
 const DISCOVER_TITLE = 'The Secret of the Music Tree'
 const STORAGE_ALERT = /not allowing Music Tree to save, so guest progress cannot be kept here/
@@ -560,27 +560,23 @@ describe('T15d coexisting trees: no story ID collides or resolves outside its ow
   })
 })
 
-describe('T17 the growth story and "Discover the magic" / Child "Story" stay distinct', () => {
-  it('on Welcome: each opens only its own dialog and returns focus to its own control; approved strings unchanged', async () => {
+describe('T17 the growth story and the Child "Story" stay distinct; Welcome has no "Discover the magic" (WELCOME-DEMO-REFINE-001)', () => {
+  it('on Welcome: only the growth story opens, with no MusicTreeStory; focus returns to its control; current approved strings', async () => {
     setup()
     openSignedOut()
     await screen.findByRole('heading', WELCOME_HEADING)
-    for (const text of ['Let their love of music grow.', 'Make everyday practice a little more magical.', 'Discover the magic', 'Free to start · No account needed.', 'Already have a tree? Sign in.']) {
+    for (const text of ['A Music Tree, waiting just for you', 'Let your music make it bloom.', 'Free to start · No account needed.', 'Already have a tree? Sign in.']) {
       expect(screen.getByText(text)).toBeTruthy()
     }
-    const discover = screen.getByRole('button', { name: 'Discover the magic' })
-    discover.focus()
-    fireEvent.click(discover)
-    expect(await screen.findByRole('heading', { name: DISCOVER_TITLE })).toBeTruthy()
-    expect(storyDialog()).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Close story' }))
-    await waitFor(() => expect(document.activeElement).toBe(discover))
+    expect(screen.queryByRole('button', { name: 'Discover the magic' })).toBeNull()
+    const create = screen.getByRole('button', { name: 'Create an account' })
     await openStory()
     expect(screen.queryByRole('heading', { name: DISCOVER_TITLE })).toBeNull()
-    // The Welcome controls, Discover included, are inert under the growth story.
-    expect(discover.closest('[inert]')).not.toBeNull()
+    // The Welcome controls are inert under the growth story.
+    expect(create.closest('[inert]')).not.toBeNull()
     fireEvent.click(storyButton(t.growthStoryClose))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', STORY)))
+    expect(screen.queryByRole('heading', { name: DISCOVER_TITLE })).toBeNull()
   })
 
   it('in the Child view: "Story" opens MusicTreeStory, the topbar control opens the growth story', async () => {

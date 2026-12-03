@@ -154,6 +154,7 @@ function GuestSession({ scope, reads, tracker, locale, onUseAccount, onHome, onL
 
   // M1.3-R1: the growth story entry follows the tutorial flag; the safe hold suppresses it.
   const growthStoryLocale = FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined
-  return <App key={generation} homeNavigation={{ label: t.backToHome, onHome }} growthStoryLocale={growthStoryLocale} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
+  // WELCOME-DEMO-REFINE-001: guests never see or apply the DEV stage preview.
+  return <App key={generation} hideDeveloperTools homeNavigation={{ label: t.backToHome, onHome }} growthStoryLocale={growthStoryLocale} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
     onReloadLastSaved={() => { reloadSaved() }} onExport={exportCopy} onUseAccount={onUseAccount} />} />
 }

@@ -55,7 +55,7 @@ const sessionFor = (id: string): Session => ({
 let listeners: ((event: AuthChangeEvent, session: Session | null) => void)[] = []
 const emit = async (event: AuthChangeEvent, session: Session | null) => { await act(async () => { for (const notify of listeners) notify(event, session) }) }
 const APP_HEADING = { name: 'Magical winter practice' }
-const WELCOME_HEADING = { name: 'Let their love of music grow.' }
+const WELCOME_HEADING = { name: 'A Music Tree, waiting just for you' }
 const BLOCKED_HEADING = { name: 'Your guest tree could not be opened' }
 const PAUSED_HEADING = { name: 'Music Tree changed in another tab' }
 const HOME = { name: 'Back to Home' }
@@ -385,11 +385,11 @@ describe('H: Back to Home preserves the same guest session', () => {
     arm()
     env.flags.tutorial = true
     openSignedOut()
-    expect(await screen.findByRole('button', { name: 'How your tree grows' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Watch the Magic Unfold' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try the interactive tutorial' })).toBeNull()
     await openGuest()
     await goHome()
-    expect(screen.getByRole('button', { name: 'How your tree grows' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Watch the Magic Unfold' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Try the interactive tutorial' })).toBeNull()
     cleanup()
     openSignedOut(sessionFor(ACCOUNT_A))

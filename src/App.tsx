@@ -49,8 +49,12 @@ type HomeNavigation = { label: string; onHome: () => void }
 // its memory-only story overlay. Absent: App renders exactly as before. The
 // story is lazy-loaded and receives only the locale and a close callback.
 const GrowthStoryOverlay = lazy(() => import('./tutorial/GrowthStoryOverlay'))
+// hideDeveloperTools (WELCOME-DEMO-REFINE-001): set by GuestApp only. The DEV
+// stage preview is then neither rendered nor applied, so no synthetic stage
+// can be active. Absent: the DEV-only tooling is unchanged.
+type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale; hideDeveloperTools?: boolean }
 
-function App({ guestPanel, homeNavigation, growthStoryLocale }: { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale } = {}) {
+function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools = false }: AppProps = {}) {
   const repository = useRepository()
   const punishmentSnapshot = useCallback(() => JSON.stringify(repository.getLeafPunishmentLedger()), [repository])
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
@@ -144,7 +148,7 @@ function App({ guestPanel, homeNavigation, growthStoryLocale }: { guestPanel?: R
   }, [settingsOpen])
 
   const permissions = useMemo(() => getPermissionsForRole(role), [role])
-  const developerToolsAvailable = import.meta.env.DEV
+  const developerToolsAvailable = import.meta.env.DEV && !hideDeveloperTools
   const effectiveStage = selectDeveloperPreviewStage(treeState.stage as TreeStage, previewStage, developerToolsAvailable && developerPreviewEnabled)
   const currentLocalDate = localCalendarDate()
   const currentLeafState: LeafState = repository.getLeafState(currentLocalDate)

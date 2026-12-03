@@ -68,15 +68,22 @@ export type BeatSpec = { day: number; phase: BeatPhase }
 export const SCENE_BEATS: readonly (readonly BeatSpec[])[] = [
   [{ day: 1, phase: 'before' }],
   [{ day: 1, phase: 'after' }, { day: 8, phase: 'after' }, { day: 18, phase: 'after' }],
-  [{ day: 19, phase: 'after' }, { day: 41, phase: 'after' }, { day: 78, phase: 'after' }],
+  [{ day: 39, phase: 'after' }, { day: 41, phase: 'after' }, { day: 78, phase: 'after' }],
   [{ day: 123, phase: 'after' }, { day: 124, phase: 'after' }, { day: 125, phase: 'after' }],
   [{ day: 135, phase: 'after' }, { day: 136, phase: 'before' }],
   [{ day: 141, phase: 'after' }, { day: 143, phase: 'after' }],
   [{ day: 160, phase: 'after' }, { day: FINAL_DAY, phase: 'after' }],
 ]
 export const STORY_SCENE_COUNT = SCENE_BEATS.length
-/** Autoplay length of each scene (ms): about one minute in total (plan §5). */
-export const SCENE_DURATIONS_MS = [5000, 9000, 12000, 9000, 7000, 8000, 10000] as const
+/**
+ * Autoplay length of each scene (ms). Presentation timing only
+ * (WELCOME-DEMO-REFINE-001): 1.2 s for the opening beat, then 850 ms per beat,
+ * so autoplay reaches the final beat after 13.1 s, inside the PO's 15 s limit
+ * with room for rendering. Frames, inputs and engines are unchanged.
+ */
+export const SCENE_DURATIONS_MS = [1200, 2550, 2550, 2550, 1700, 1700, 1700] as const
+/** The PO limit from Play to the final beat's completion controls. */
+export const AUTOPLAY_LIMIT_MS = 15_000
 /** One entry per beat, in order: 16 beats over 7 scenes. */
 export const STORY_BEATS = SCENE_BEATS.flatMap((beats, scene) => beats.map((_, beat) => ({ scene, beat })))
 export const LAST_BEAT = STORY_BEATS.length - 1
