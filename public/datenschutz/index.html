@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Local draft (MUSIC-TREE-LEGAL-001). noindex is not a publication barrier. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Datenschutzerklärung – Music Tree</title>
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="stylesheet" href="../legal.css" />
+  </head>
+  <body>
+    <div class="legal-page">
+      <header class="legal-bar">
+        <p class="legal-brand" lang="en">Music Tree</p>
+        <nav class="legal-nav" aria-label="Navigation">
+          <a href="../">Zur Music-Tree-App</a>
+          <a href="../impressum/">Impressum</a>
+        </nav>
+      </header>
+
+      <main class="legal-card" aria-labelledby="datenschutz-title">
+        <h1 id="datenschutz-title">Datenschutzerklärung</h1>
+
+        <div class="legal-draft" role="note">
+          <strong>Lokaler Entwurf – nicht zur Veröffentlichung freigegeben.</strong>
+          Diese Erklärung beschreibt das derzeit umgesetzte Verhalten von Music Tree. Markierte Punkte sind noch offen und müssen vor einer Veröffentlichung rechtlich geprüft und vom Betreiber bestätigt werden.
+        </div>
+
+        <h2 id="verantwortlicher">1. Verantwortlicher</h2>
+        <address>
+          Chu Lu<br />
+          c/o flexdienst – #22787<br />
+          Kurt-Schumacher-Straße 74<br />
+          67663 Kaiserslautern<br />
+          Deutschland
+        </address>
+        <p>E-Mail: <a href="mailto:contact@curigrove.com">contact@curigrove.com</a></p>
+        <p>Music Tree wird von Chu Lu unter der Marke Curigrove angeboten.</p>
+
+        <h2 id="ueberblick">2. Überblick</h2>
+        <p>Music Tree ist eine Web-App, mit der Familien das Musiküben eines Kindes festhalten. Aus den Einträgen wächst ein gezeichneter Baum. Sie können Music Tree auf zwei Arten nutzen:</p>
+        <ul>
+          <li><strong>Als Gast</strong> ohne Konto. Ihre Daten bleiben ausschließlich in diesem Browser auf diesem Gerät (Abschnitt 4).</li>
+          <li><strong>Mit einem Konto.</strong> Ihre Daten werden zusätzlich in einer Cloud-Datenbank gespeichert, damit Sie sie auf mehreren Geräten nutzen können (Abschnitte 6 und 7).</li>
+        </ul>
+        <p>Music Tree bindet keine Analyse-, Tracking- oder Werbedienste ein, setzt keine Cookies zu solchen Zwecken, lädt keine externen Schriftarten oder eingebetteten Inhalte Dritter und verwendet weder Mikrofon, Kamera noch Standort. Es gibt keine Funktion zum Hochladen von Fotos, Audio- oder Videodateien.</p>
+
+        <h2 id="hosting">3. Aufruf der Website (Hosting)</h2>
+        <p>Die Website wird über GitHub Pages (GitHub, Inc.) bereitgestellt. Beim Aufruf überträgt Ihr Browser technisch notwendige Verbindungsdaten wie die IP-Adresse, Datum und Uhrzeit, die angeforderte Adresse und Angaben zum Browser an die Server des Hosting-Anbieters, damit die Seite ausgeliefert werden kann.</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Umfang und Speicherdauer der Server-Protokolle beim Hosting-Anbieter, die Rechtsgrundlage, eine vertragliche Grundlage mit dem Anbieter sowie eine mögliche Übermittlung in Drittländer (insbesondere USA) und deren Garantien sind zu prüfen und zu ergänzen.</p>
+
+        <h2 id="gast">4. Nutzung als Gast</h2>
+        <p>Im Gastmodus speichert Music Tree den Baum und alle Einträge nur im lokalen Speicher (<code>localStorage</code>) Ihres Browsers. Diese Daten werden weder an den Betreiber noch an die Cloud-Datenbank übertragen. Der Betreiber hat keinen Zugriff darauf.</p>
+        <ul>
+          <li>Pro Browser gibt es einen Gast-Baum. Wer dasselbe Browserprofil nutzt, kann ihn öffnen.</li>
+          <li>Beim Öffnen der Startseite prüft Music Tree kurz, ob der Browser speichern kann. Dazu wird ein Testwert geschrieben, gelesen und sofort wieder entfernt.</li>
+          <li>Wenn Sie Browserdaten löschen, ein privates Fenster schließen oder einen anderen Browser bzw. ein anderes Gerät verwenden, ist der Gast-Baum dort nicht verfügbar. Sie können ihn vorher als Datei sichern (Abschnitt 8).</li>
+          <li>Wenn Sie sich anmelden oder ein Konto anlegen, werden Gast-Daten <strong>nicht</strong> in das Konto übernommen. Sie bleiben unverändert in diesem Browser.</li>
+        </ul>
+
+        <h2 id="geschichte">5. Wachstumsgeschichte</h2>
+        <p>Die animierte Geschichte („Watch the Magic Unfold“) läuft nur im Arbeitsspeicher. Dabei wird nichts gespeichert und nichts übertragen.</p>
+
+        <h2 id="konto">6. Benutzerkonto</h2>
+        <p>Für ein Konto nutzt Music Tree den Anmeldedienst Supabase (Supabase Auth).</p>
+        <ul>
+          <li><strong>Registrierung und Anmeldung:</strong> Ihre E-Mail-Adresse und Ihr Passwort werden an Supabase übermittelt. Ihr Konto erhält dort eine Benutzerkennung (UUID).</li>
+          <li><strong>E-Mails:</strong> Zur Bestätigung der Registrierung (sofern aktiviert) und zum Zurücksetzen des Passworts werden über Supabase E-Mails mit einem Link an Ihre Adresse gesendet. Bei der Passwort-Zurücksetzung zeigt Music Tree unabhängig davon, ob ein Konto existiert, dieselbe Bestätigung.</li>
+          <li><strong>Sitzung:</strong> Damit Sie angemeldet bleiben, speichert Supabase eine Sitzung (Zugangs- und Erneuerungstoken) im lokalen Speicher Ihres Browsers und erneuert sie automatisch. Beim Abmelden wird die Sitzung in diesem Browser beendet.</li>
+          <li><strong>Pflichtangaben:</strong> E-Mail-Adresse und Passwort sind für ein Konto erforderlich. Ohne sie kann kein Konto angelegt werden; der Gastmodus bleibt ohne Angaben nutzbar.</li>
+        </ul>
+        <p>Das Supabase-Projekt liegt in der Region West EU (Irland, eu-west-1). Support-, Protokoll- und Verwaltungsdaten können auch außerhalb der EU verarbeitet werden.</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Die für dieses Konto geltenden Anbieterbedingungen und Unterauftragsverarbeiter, mögliche Drittlandübermittlungen mit ihren Garantien, der E-Mail-Versanddienst der Anmeldung sowie die Aufbewahrung von Protokollen und Sicherungen sind noch abschließend zuzuordnen. Der veröffentlichte Supabase-Auftragsverarbeitungsvertrag ist in dessen Vertragsbedingungen einbezogen; ein separat unterschriebenes Dokument wird nicht pauschal verlangt.</p>
+        <h2 id="cloud">7. Cloud-Speicherung bei Konten</h2>
+        <p>Mit einem Konto speichert Music Tree den vollständigen Stand Ihres Baums (alle Inhalte aus Abschnitt 8) in der Datenbank von Supabase. Der Datensatz ist mit Ihrer Benutzerkennung verknüpft. Jede gespeicherte Änderung wird übertragen.</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Die Zugriffsbeschränkung auf das eigene Konto in der Datenbank sowie der Zugriff des Betreibers und des Anbieters (z. B. für Verwaltung und Support) sind zu bestätigen und zu beschreiben.</p>
+        <ul>
+          <li>Ihr Browser behält zusätzlich eine lokale Kopie für dieses Konto, Sicherheitskopien früherer lokaler Stände und die Positionen der Musikfreunde. Diese Kopien bleiben auch nach dem Abmelden im Browser.</li>
+          <li>Das Löschen von Browserdaten entfernt nur diese lokalen Kopien. Es löscht <strong>nicht</strong> Ihr Konto und nicht die Daten in der Cloud.</li>
+          <li>Ein Gast-Baum und die Daten anderer Konten im selben Browser werden nicht in Ihr Konto übertragen.</li>
+        </ul>
+
+        <h2 id="inhalte">8. Welche Inhalte gespeichert werden</h2>
+        <p>Im Gastmodus nur lokal, mit Konto zusätzlich in der Cloud:</p>
+        <ul>
+          <li><strong>Profil des Kindes:</strong> ein frei wählbarer Anzeigename und ein Avatar aus vorgegebenen Illustrationen (kein Foto).</li>
+          <li><strong>Übungseinträge:</strong> Datum, Dauer in Minuten, Bewertungen der Übungsqualität und des Fortschritts, ausgewählte Erfolge und frei formulierte Notizen der Eltern.</li>
+          <li><strong>Unterricht:</strong> Hausaufgaben (Titel, Art, Abschnitt, Anleitung), Bewertungen von Hausaufgaben und Unterrichtsstunden, Kommentare, abgeschlossene Stücke und Konzerte (Name, Datum, Stück, Notiz).</li>
+          <li><strong>Belohnungen und Pausen:</strong> Familienbelohnungen, Belohnungen der Eltern, Urlaubszeiträume mit optionaler Notiz.</li>
+          <li><strong>Baum- und Lernstand:</strong> Blätter, Blüten, Früchte, Stufen, Erinnerungen und Einstellungen, die die App daraus berechnet.</li>
+        </ul>
+        <p>Freitextfelder enthalten, was Sie eingeben. Bitte tragen Sie dort keine sensiblen Angaben ein, etwa zur Gesundheit.</p>
+        <p>Die Ansichten „Eltern“, „Kind“ und „Lehrkraft“ sind Darstellungen innerhalb derselben App auf demselben Gerät bzw. im selben Konto. Es gibt keine eigenen Konten für Lehrkräfte und keine Funktion, Daten mit anderen Personen zu teilen.</p>
+        <p><strong>Sicherung als Datei:</strong> Sie können Ihre Daten selbst als JSON-Datei (vollständige Sicherung) bzw. Übungen als CSV-Datei herunterladen. Beim Import wählen Sie eine Sicherungsdatei aus; sie wird im Browser gelesen und ersetzt nach Ihrer Bestätigung den aktuellen Stand. Mit einem Konto wird der importierte Stand anschließend wie jede Änderung in der Cloud gespeichert.</p>
+
+        <h2 id="kontakt">9. Kontakt per E-Mail</h2>
+        <p>Wenn Sie an <a href="mailto:contact@curigrove.com">contact@curigrove.com</a> schreiben, etwa mit Fragen, Rückmeldungen oder Anfragen zu Ihren Datenschutzrechten, werden Ihre E-Mail-Adresse, ein angegebener Name, der Inhalt Ihrer Nachricht, mitgesendete Anhänge und die technischen Angaben der E-Mail (z. B. Datum und Uhrzeit) verarbeitet. Zweck ist, Ihre Anfrage zu beantworten und zu bearbeiten.</p>
+        <p>Die Kontaktaufnahme ist freiwillig; Music Tree ist auch ohne sie nutzbar. Bitte senden Sie nur Angaben, die für Ihr Anliegen nötig sind, und keine sensiblen Angaben über Ihr Kind. Diese Kontakt-E-Mails sind von den automatischen E-Mails der Anmeldung (Abschnitt 6) getrennt; sie werden nicht über Music Tree oder Supabase versendet oder empfangen.</p>
+        <p>Eingehende Nachrichten an contact@curigrove.com werden durch Porkbun an Gmail weitergeleitet. Antworten werden über Gmail versendet. Es wird kein separates geschäftliches E-Mail-Postfach verwendet. Beide Anbieter erhalten die für die Weiterleitung bzw. Bearbeitung erforderlichen Nachrichten- und Verbindungsdaten; eine Verarbeitung außerhalb der EU, insbesondere in den USA, ist möglich.</p>
+        <p>Rechtsgrundlage für allgemeine Anfragen ist Art. 6 Abs. 1 lit. f DSGVO: unser Interesse, Anfragen zu beantworten. Soweit eine Anfrage den Nutzungsvertrag betrifft, gilt Art. 6 Abs. 1 lit. b DSGVO; gesetzlich erforderliche Bearbeitung von Datenschutzanfragen erfolgt nach Art. 6 Abs. 1 lit. c DSGVO. Nachrichten und Anhänge werden gelöscht, sobald das Anliegen abgeschlossen ist und sie nicht mehr benötigt werden, soweit keine gesetzlichen Aufbewahrungspflichten oder erforderlichen Nachweise entgegenstehen.</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Die E-Mail-Anbieter sind benannt. Offen bleibt die rechtliche Rolle von Gmail bei dieser Nutzung eines privaten Google-Kontos und die passende vertragliche bzw. datenschutzrechtliche Grundlage einschließlich der Garantien für Drittländer. Ein Google-Workspace-Vertrag wird nicht behauptet.</p>
+        <h2 id="kinder">10. Daten über Kinder</h2>
+        <p>Music Tree ist für von Eltern verwaltete Konten vorgesehen. Die Registrierung steht Eltern offen und ist nicht auf eingeladene Familien beschränkt. Kinder nutzen die App unter elterlicher Aufsicht. Die Angaben über das Kind stammen von den Eltern bzw. den unter ihrer Verantwortung vorgenommenen Einträgen; sie umfassen die in Abschnitt 8 genannten Kategorien. Diese Erklärung informiert auch über diese mittelbar erhobenen Daten. Eltern sollen sie mit ihrem Kind altersgerecht besprechen.</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Die Produktentscheidungen zu elterngeführten Konten, elterlicher Aufsicht und offener Registrierung sind getroffen. Die rechtliche und technische Ausgestaltung der Hinweise zur Kontoberechtigung, gegebenenfalls erforderliche Alters- oder Einwilligungsregelungen, die Anwendbarkeit von Art. 8 DSGVO, die Information bei mittelbar erhobenen Daten (Art. 14 DSGVO) sowie eine kindgerechte Information sind noch zu prüfen und zu ergänzen. Diese Erklärung behauptet keine technische Alters- oder Elternprüfung.</p>
+
+        <p><strong>Für Kinder:</strong> Dein Baum zeigt, was du geübt hast. Deine Eltern verwalten das Konto und können die Einträge sehen und berichtigen. Wenn du Fragen hast oder etwas löschen lassen möchtest, sprich mit deinen Eltern oder schreibe uns gemeinsam an contact@curigrove.com.</p>
+
+        <h2 id="zwecke">11. Zwecke und Rechtsgrundlagen</h2>
+        <p>Die Daten werden verarbeitet, um Music Tree bereitzustellen: die Website auszuliefern, ein Konto anzulegen und zu sichern, Übungen und den Baum anzuzeigen und – bei Konten – auf mehreren Geräten zu synchronisieren – sowie um Anfragen per E-Mail zu beantworten (Abschnitt 9).</p>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Die Rechtsgrundlagen nach Art. 6 Abs. 1 DSGVO für Hosting, Konto, Cloud-Speicherung, Gast-Speicherung, Kontakt-E-Mails und Daten über Kinder sowie die Einordnung der Speicherung im Browser nach § 25 TDDDG sind rechtlich festzulegen und hier zu ergänzen. Es wird derzeit keine Einwilligung eingeholt.</p>
+
+        <h2 id="empfaenger">12. Empfänger</h2>
+        <ul>
+          <li>GitHub, Inc. als Hosting-Anbieter (Abschnitt 3).</li>
+          <li>Supabase als Anbieter von Anmeldung und Datenbank für Konten (Abschnitte 6 und 7), einschließlich des E-Mail-Versands.</li>
+          <li>Porkbun (Weiterleitung) und Google/Gmail (Empfang und Versand) für Kontakt-E-Mails (Abschnitt 9).</li>
+        </ul>
+        <p class="legal-open"><strong>Entwurf – offen:</strong> Vertragliche Rolle der Anbieter (z. B. Auftragsverarbeitung), weitere tatsächliche Empfänger und Drittlandübermittlungen sind zu prüfen.</p>
+
+        <h2 id="speicherdauer">13. Speicherdauer und Löschung</h2>
+        <ul>
+          <li><strong>Gast- und lokale Daten:</strong> bleiben im Browser, bis Sie sie dort entfernen.</li>
+          <li><strong>Konto- und Cloud-Daten:</strong> werden so lange aufbewahrt, wie sie für die Bereitstellung des Kontos benötigt werden. Sie können die Löschung Ihres Kontos und der zugehörigen gespeicherten Baum- und Übungsdaten per E-Mail an <a href="mailto:contact@curigrove.com">contact@curigrove.com</a> beantragen. Der Betreiber bearbeitet die Anfrage manuell. In der App gibt es derzeit keine Funktion, ein Konto selbst zu löschen; eine solche Funktion ist für die erste Veröffentlichung nicht vorgesehen.</li>
+          <li><strong>Kontakt-E-Mails:</strong> Nachrichten und Anhänge werden gelöscht, sobald das Anliegen abgeschlossen ist und sie nicht mehr benötigt werden, soweit keine gesetzlichen Aufbewahrungspflichten oder erforderlichen Nachweise entgegenstehen. Einzelheiten siehe Abschnitt 9.</li>
+        </ul>
+        <p><strong>Prüfung der Berechtigung:</strong> Bitte schreiben Sie möglichst von Ihrer hinterlegten Konto-Adresse. Vor einer Löschung prüfen wir die Zuordnung zum Konto und bestätigen die Anfrage über die hinterlegte Adresse. Bei begründeten Zweifeln bitten wir nur um die zusätzlich erforderlichen Angaben. Wir verlangen keine Passwörter, Anmeldecodes oder Wiederherstellungslinks. Ein Verlust des Zugangs zum Postfach schließt die Prüfung anderer geeigneter Nachweise nicht aus.</p>
+        <p>Wir beantworten die Anfrage ohne unangemessene Verzögerung, grundsätzlich innerhalb eines Monats. Über eine gesetzlich zulässige Verlängerung oder eine erforderliche Aufbewahrung informieren wir Sie mit Begründung. Soweit die Voraussetzungen für eine Löschung vorliegen, entfernen wir das Supabase-Anmeldekonto und seine zugehörigen Baum- und Übungsdaten aus dem aktiven System. Fremde Konten und Gast-Bäume werden dabei nicht gelöscht. Es können nur notwendige Nachweise zur Bearbeitung bzw. gesetzlich aufzubewahrende Angaben verbleiben; diese werden nicht für die weitere App-Nutzung verwendet.</p>
+        <p><strong>Kopien auf Ihren Geräten:</strong> Eine Kontolöschung entfernt keine lokalen Browser- oder Sicherheitskopien und keine bereits heruntergeladenen Dateien. Auch geöffnete Seiten können noch lokale Inhalte anzeigen. Diese Kopien verwalten Sie auf Ihren Geräten. Auf gemeinsam genutzten Geräten sollten Sie nur die Kopien des betroffenen Kontos entfernen, damit Gast-Bäume und Daten anderer Konten erhalten bleiben. Wir unterstützen Sie dabei auf Anfrage.</p>
+        <p><strong>Sicherungen und Anbieter-Protokolle:</strong> Der derzeit genutzte Supabase-Free-Tarif enthält keine für den Betreiber wiederherstellbaren Projekt-Sicherungen. Daraus folgt nicht, dass sämtliche internen Sicherheits- oder Wiederherstellungskopien und Protokolle des Anbieters sofort verschwinden. Deren Aufbewahrung richtet sich nach den jeweiligen Betriebs- und Sicherheitszwecken, gesetzlichen Pflichten und Löschzyklen. Eine sofortige Entfernung aus sämtlichen technischen Kopien wird nicht zugesagt. Falls künftig Sicherungen bestehen, werden sie nur so lange wie erforderlich aufbewahrt, vor gewöhnlicher Nutzung geschützt und abgeschlossene Löschungen vor einer Wiederinbetriebnahme nach Wiederherstellung erneut berücksichtigt.</p>
+        <p class="legal-meta">Löschhinweise aktualisiert: 5. Dezember 2026.</p>
+
+        <h2 id="automatisiert">14. Automatisierte Berechnungen</h2>
+        <p>Music Tree berechnet aus den Einträgen automatisch, wie der Baum wächst (z. B. Blätter und Belohnungen). Diese Berechnungen dienen nur der Darstellung in der App.</p>
+        <p>Die App trifft damit keine Entscheidungen mit rechtlicher oder ähnlich erheblicher Wirkung im Sinne von Art. 22 DSGVO.</p>
+        <h2 id="rechte">15. Ihre Rechte</h2>
+        <p>Nach der DSGVO haben Sie gegenüber dem Verantwortlichen, soweit die jeweiligen Voraussetzungen vorliegen, das Recht auf</p>
+        <ul>
+          <li>Auskunft (Art. 15 DSGVO),</li>
+          <li>Berichtigung (Art. 16 DSGVO),</li>
+          <li>Löschung (Art. 17 DSGVO),</li>
+          <li>Einschränkung der Verarbeitung (Art. 18 DSGVO),</li>
+          <li>Datenübertragbarkeit (Art. 20 DSGVO),</li>
+          <li>Widerspruch gegen Verarbeitungen, die auf Art. 6 Abs. 1 lit. e oder f DSGVO beruhen (Art. 21 DSGVO),</li>
+          <li>Widerruf einer Einwilligung mit Wirkung für die Zukunft, sofern eine Verarbeitung auf einer Einwilligung beruht (Art. 7 Abs. 3 DSGVO).</li>
+        </ul>
+        <p>Sie haben außerdem das Recht, sich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem Mitgliedstaat Ihres gewöhnlichen Aufenthalts, Ihres Arbeitsplatzes oder des Orts des mutmaßlichen Verstoßes (Art. 77 DSGVO).</p>
+        <p>Für Anfragen genügt eine E-Mail an <a href="mailto:contact@curigrove.com">contact@curigrove.com</a>.</p>
+
+        <h2 id="aenderungen">16. Änderungen</h2>
+        <p>Diese Erklärung beschreibt den aktuellen Funktionsumfang. Neue Funktionen, die weitere Daten verarbeiten, werden erst nach einer Aktualisierung dieser Erklärung angeboten.</p>
+
+        <p class="legal-meta">Entwurfsstand: 4. Dezember 2026</p>
+      </main>
+
+      <footer class="legal-footer">
+        <a href="../">Zur Music-Tree-App</a>
+        <a href="../impressum/">Impressum</a>
+      </footer>
+    </div>
+  </body>
+</html>
