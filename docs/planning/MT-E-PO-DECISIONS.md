@@ -62,3 +62,12 @@ PO explicitly clarified: **wait for M1.3-R1 implementation acceptance**. Hold MT
 
 - MT-E0 is **accepted** (`MUSIC-TREE-MT-E0-IMPL-001/report.json`, accepted 2026-12-04T12:09:11.554Z; independent review 2: Accept). The earlier "not accepted" statements above are historical.
 - MT-E1.1 Postcard Studio was approved by the PO on 2026-12-04 and implemented under `MUSIC-TREE-MT-E1-1-IMPL-001` as a temporary, memory-only editor ([Postcard Studio](../postcard-studio.md)). It is **not accepted**; independent WORK review and PO acceptance are pending. E1.2 storage is not started; Time Capsule remains deferred.
+
+## PO update: local postcard files before publication (2026-12-05)
+
+- E1.1 is accepted: `MUSIC-TREE-MT-E1-1-IMPL-001/report.json` records acceptance at `2026-12-05T19:03:21.886Z`. Independent review 1 recommends Accept; the engine records a user acceptance override because developer history is partial. Preserve that distinction and the review's intermittent test-timing caveat.
+- The PO requests E1.2 planning and implementation before publication, with the technical plan approved directly with Claude and implementation continuing in the same task after that approval. Claude remains the developer.
+- The immediate E1.2 scope is **local finished-image saving only**: PNG download on desktop; the simplest browser-supported save flow to the phone's Photos/Gallery on mobile. The PO explicitly selected phone Photos/Gallery only, not a Music Tree album, to avoid cloud storage for now.
+- An in-app album, guest IndexedDB memories, private account cloud records/images, and memory backup/import are deferred together. The approved hybrid architecture remains the future direction, not current implementation scope. Sharing is not prioritized; Time Capsule remains deferred.
+- Browsers cannot guarantee a silent direct write into the phone photo library. Explain any required operating-system save action accurately and offer a usable PNG/image fallback. No new cloud service, upload, social sharing feature or photo-library permission mechanism is authorized.
+- Reuse the accepted E0/E1.1 image and current artwork. Preserve all saved progress, account/guest isolation, initial leaves and growth/reward/punishment rules. No provider launch, push or deployment follows from recording this decision. See [the focused E1.2 scope](MT-E1-2-SCOPE.md).

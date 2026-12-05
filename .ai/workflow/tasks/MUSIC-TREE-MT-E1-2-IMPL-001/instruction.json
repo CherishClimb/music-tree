@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "taskId": "MUSIC-TREE-MT-E1-2-IMPL-001",
+  "objective": "PLAN AND IMPLEMENT the PO-revised local-image-saving slice of MT-E1.2 before publication. Alignment: ALIGNED with the explicit 2026-12-05 decisions in docs/planning/MT-E1-2-SCOPE.md. Desktop: download the finished postcard as PNG. Mobile: prioritize saving to the phone Photos/Gallery through the simplest supported browser/system flow, with honest limitations and a usable PNG/image fallback. No Music Tree album or cloud saving now. Claude owns the technical plan, tests and implementation. Present the focused plan directly to the PO and wait for approval, then continue implementation within this same task; no separate planning-only task loop. E0 and E1.1 are accepted; use their actual composed image and preserve current progress/artwork/isolation. Risk: Medium while limited to deliberate local export without new persistence/auth/cloud paths. Hybrid storage, sharing and Time Capsule are deferred. After implementation stop for requested independent WORK review and PO acceptance. No push or deployment; publication requires separate explicit owner approval and existing legal clearance.",
+  "scope": {
+    "include": [
+      "src/memories/postcards/**",
+      "src/i18n/messages.ts",
+      "docs/planning/MT-E1-2-PROPOSAL.md",
+      "docs/planning/MT-E1-2-SCOPE.md",
+      "docs/planning/MT-E-PO-DECISIONS.md",
+      "docs/planning/MT-E-STORAGE-PLAN.md",
+      "docs/postcard-studio.md",
+      ".ai/workflow/tasks/MUSIC-TREE-MT-E1-2-IMPL-001/evidence/**",
+      ".ai/workflow/tasks/MUSIC-TREE-MT-E1-2-IMPL-001/developer-result.json"
+    ],
+    "exclude": [
+      "src/auth/**", "src/cloud/**", "src/data/**", "src/storage/**", "src/lib/**", "src/domain/**",
+      "src/App.tsx", "src/guest/**", "src/pages/**", "src/components/**", "src/tutorial/**", "src/entry/**",
+      "src/memories/SnapshotScene.tsx", "src/memories/snapshotImage.ts", "src/memories/treeSnapshot.ts",
+      "src/memories/treeMemoryCapture.ts", "src/memories/sceneBackdrop.ts", "src/memories/treeSnapshot.css",
+      "src/featureFlags.ts", "src/index.css", "public/**", "supabase/**", "package.json", "package-lock.json",
+      "vite.config.ts", "tsconfig*.json", ".github/**", ".env*", "AGENTS.md", "CLAUDE.md",
+      "docs/ai/DEVELOPMENT_WORKFLOW.md", "docs/ai/ACTIVE_TASK.md",
+      ".ai/workflow/tasks/MUSIC-TREE-MT-E0-IMPL-001/**", ".ai/workflow/tasks/MUSIC-TREE-MT-E1-1-IMPL-001/**"
+    ]
+  },
+  "contextRefs": [
+    "AGENTS.md", "CLAUDE.md", "docs/ai/DEVELOPMENT_WORKFLOW.md",
+    "docs/planning/MT-E1-2-SCOPE.md", "docs/planning/MT-E-PO-DECISIONS.md", "docs/planning/MT-E-STORAGE-PLAN.md",
+    "docs/planning/MT-E1-1-PROPOSAL.md", "docs/postcard-studio.md", "docs/tree-snapshots.md",
+    ".ai/workflow/tasks/MUSIC-TREE-MT-E0-IMPL-001/report.json",
+    ".ai/workflow/tasks/MUSIC-TREE-MT-E0-IMPL-001/review-2.json",
+    ".ai/workflow/tasks/MUSIC-TREE-MT-E1-1-IMPL-001/report.json",
+    ".ai/workflow/tasks/MUSIC-TREE-MT-E1-1-IMPL-001/review-1.json",
+    "src/memories/postcards/PostcardStudio.tsx", "src/memories/postcards/composePostcard.ts",
+    "src/memories/postcards/postcardEnvironment.ts", "src/memories/treeMemoryCapture.ts",
+    "src/memories/postcards/postcardEntry.integration.test.tsx", "docs/legal/MANUAL-ACCOUNT-DELETION.md"
+  ],
+  "acceptance": [
+    "Read project instructions and the current C:/Users/viven/Desktop/AI Programmer/docs/WORKFLOW_CONTRACT.md. Verify E0/E1.1 acceptance, current Git/index state and existing changes. Preserve unrelated work, including the truncated INITIAL-TWO-LEAVES planning document left uncommitted. Use existing scoped byte recovery before editing. Do not manually replace active task/approval/acceptance records.",
+    "Write docs/planning/MT-E1-2-PROPOSAL.md as a focused technical plan: exact affected files, reuse of the existing composed Blob, desktop/mobile browser flow and fallback, state lifetime/cancellation, failure handling and tests. Present it directly to the PO; wait for plan approval, then implement this same task. Reuse accepted E0/E1.1 evidence instead of a broad audit. Do not add a separate planning-only phase or send routine technical choices back to WORK.",
+    "Add a simple deliberate Save image/Download PNG action to the finished-card experience using existing locale conventions. Export the complete accepted composed PNG, preserving the fixed captured tree, scenery, decorations and message; do not recapture live progress or substitute the current tree. Use an accurate .png filename and image/png MIME type, without automatically including child names or account identifiers. The completed file remains under user control.",
+    "Desktop obtains a usable PNG. Mobile prioritizes a browser-supported path to Photos/Gallery; no silent direct photo-library access is promised. If the browser requires a system save action, displaying the image for long-press, or a download fallback, explain it simply. A system file sheet may be considered solely as a save route where suitable; do not build a dedicated social-sharing feature. Never report saved to Photos merely because a sheet or download was opened. Capability checks and user cancellation must be truthful.",
+    "Reuse the current preview/composition and temporary editor. Preserve the design on export failures for retry, prevent accidental duplicate work, and keep loading/error/cancel behavior accessible. Cleanup download/preview URLs and temporary elements on completion, failure, cancellation and unmount. An export still in flight cannot deliver content after logout, account/guest switch, safe hold or leaving the relevant context; preserve accepted entry/provider lifetime guarantees.",
+    "Add no album UI, cloud records, uploads, new Supabase tables/buckets/policies, IndexedDB/localStorage memory persistence, memory backup/import, automatic guest transfer, payments, audio or Time Capsule. The hybrid storage plan remains deferred for a future separately approved task. No new dependencies, auth changes, practice payload changes or modifications to initial leaves/growth/rewards/creatures/punishment/saved progress.",
+    "Use synthetic data only. Focused tests cover actual PNG bytes/type/name, complete composition reuse, desktop action, mobile capability/fallback logic, unsupported behavior, user cancellation/failure/retry, URL/element cleanup and late-result/context cancellation. Existing entry-isolation and E0/E1.1 tests remain valid; adapt assertions only where this approved download capability intentionally replaces no-download behavior. Preserve all unrelated safety assertions and prove no new cloud/application persistence writes.",
+    "Produce proportionate desktop/mobile layout and real PNG-save evidence with the actual renderer. Distinguish responsive desktop emulation from a real phone; do not claim iOS/Android Photos/Gallery success without observing it. Report unavailable device evidence and fallback explicitly. Any browser automation must follow applicable permission/tool rules and use only synthetic fixtures, never real account/child data or secrets.",
+    "Run focused tests during development, lint, both TypeScript project checks and build. Run the normal acceptance regression suite at the final gate with bounded workers as appropriate, preserving failure details; do not hide the prior E1.1 intermittent timing limitations or call reused results current. Check whitespace and scope including new files. Update Postcard Studio documentation to accurately distinguish temporary designs, user-saved local files and deferred album/cloud storage.",
+    "Write developer-result.json with exact changed files, commands/results, observed versus reported evidence, actual developer provenance, remaining browser limitations and plan approval reference. Independent WORK review is requested before PO acceptance; do not self-accept or launch a reviewer. Stop after the result. No Git staging/commits/pushes, release switch or deployment is authorized to Claude. Existing legal/privacy release holds remain; local PNG support alone does not authorize publication."
+  ],
+  "stopConditions": [
+    "Wait for the PO to approve Claude's focused technical plan before implementation; continue within this task after approval. Seek a decision only for a material new requirement, scope/security change, necessary excluded-file edit or new dependency.",
+    "No live user-data access, credentials/environment reads, backend configuration, cloud image/record requests, schema/bucket/RLS changes or new application persistence. Keep all existing user data and unrelated changes intact.",
+    "If mobile Photos/Gallery saving cannot be supported on a browser, document the accurate usable fallback and evidence gap; do not add a native wrapper, service, photo-library permissions framework or false save confirmation.",
+    "No automatic provider/reviewer launches, Git mutation, push or deployment. Use normal user-controlled Shared AI intake/launch, do not edit completed tasks or fabricate approval/acceptance. Stop for WORK review and PO acceptance after implementation."
+  ],
+  "preferredAgent": "claude",
+  "role": "developer",
+  "risk": "medium"
+}
