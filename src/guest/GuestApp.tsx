@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import App from '../App'
 import { RepositoryProvider, useRepository } from '../data/RepositoryProvider'
 import { CREATURE_POSITIONS_STORAGE_KEY, STORAGE_KEY } from '../data/localRepository'
 import { FEATURES } from '../featureFlags'
 import { LANG_ATTRIBUTE, MESSAGES, type Locale } from '../i18n/messages'
 import { createScopedStorage, type ScopedStorage, type StorageLike } from '../storage/scopedStorage'
+import type { PostcardAccess } from '../memories/postcards/PostcardStudio'
 import { GuestPanel } from './GuestStatus'
 import { createGuestRepositoryOpener, type ReadObserver } from './guestRepository'
 import type { SaveTracker } from './saveTracker'
@@ -28,6 +29,9 @@ type GuestAppProps = {
   locale: Locale
   onUseAccount: () => void
   onHome: () => void
+  // MT-E1.1: false while Home hides the retained session; the postcard entry
+  // (and an open studio) exists only while the session is visible.
+  visible?: boolean
 }
 
 /**
@@ -37,7 +41,7 @@ type GuestAppProps = {
  * scopes and legacy keys cannot be addressed. An unreadable load never
  * reaches App (M1.2-R1 failed-load barrier).
  */
-export default function GuestApp({ base, tracker, locale, onUseAccount, onHome }: GuestAppProps) {
+export default function GuestApp({ base, tracker, locale, onUseAccount, onHome, visible = true }: GuestAppProps) {
   const [scope] = useState(() => createScopedStorage(base, GUEST, tracker.record))
   const [opener] = useState(() => createGuestRepositoryOpener(scope))
   const [opened, setOpened] = useState(opener.initial)
@@ -46,7 +50,7 @@ export default function GuestApp({ base, tracker, locale, onUseAccount, onHome }
   if (opened.kind === 'blocked') return <GuestLoadBlocked locale={locale} onRetry={retry} onHome={onHome} />
   return <RepositoryProvider key={opened.id} repository={opened.repository}>
     <GuestSession scope={scope} reads={opened.reads} tracker={tracker} locale={locale} onUseAccount={onUseAccount}
-      onHome={onHome} onLoadBlocked={() => setOpened({ kind: 'blocked', id: opened.id })} />
+      onHome={onHome} visible={visible} onLoadBlocked={() => setOpened({ kind: 'blocked', id: opened.id })} />
   </RepositoryProvider>
 }
 
@@ -77,15 +81,19 @@ type GuestSessionProps = {
   onUseAccount: () => void
   onHome: () => void
   onLoadBlocked: () => void
+  visible: boolean
 }
 
-function GuestSession({ scope, reads, tracker, locale, onUseAccount, onHome, onLoadBlocked }: GuestSessionProps) {
+function GuestSession({ scope, reads, tracker, locale, onUseAccount, onHome, onLoadBlocked, visible }: GuestSessionProps) {
   const repository = useRepository()
   const t = MESSAGES[locale]
   const [paused, setPaused] = useState(false)
   // Remounts App after a reload so it re-reads the repository.
   const [generation, setGeneration] = useState(0)
   const [reloadError, setReloadError] = useState('')
+  // MT-E1.1: App is rendered only for the loaded, unpaused guest scope, so the
+  // postcard context is the ready guest tree of this browser.
+  const postcards = useMemo<PostcardAccess>(() => ({ context: { kind: 'guest', status: 'ready' }, locale }), [locale])
 
   useEffect(() => {
     // Only this guest scope's keys or a full clear. Account scopes, legacy
@@ -155,6 +163,6 @@ function GuestSession({ scope, reads, tracker, locale, onUseAccount, onHome, onL
   // M1.3-R1: the growth story entry follows the tutorial flag; the safe hold suppresses it.
   const growthStoryLocale = FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined
   // WELCOME-DEMO-REFINE-001: guests never see or apply the DEV stage preview.
-  return <App key={generation} hideDeveloperTools homeNavigation={{ label: t.backToHome, onHome }} growthStoryLocale={growthStoryLocale} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
+  return <App key={generation} hideDeveloperTools homeNavigation={{ label: t.backToHome, onHome }} growthStoryLocale={growthStoryLocale} postcards={visible ? postcards : undefined} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
     onReloadLastSaved={() => { reloadSaved() }} onExport={exportCopy} onUseAccount={onUseAccount} />} />
 }

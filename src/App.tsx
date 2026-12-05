@@ -26,6 +26,7 @@ import { countDailyPracticeRecords, MAX_DAILY_PRACTICE_RECORDS, selectDailyWater
 import type { LeafState } from './domain/leafGrowth'
 import { selectDeveloperPreviewStage } from './domain/developmentPreview'
 import { LANG_ATTRIBUTE, MESSAGES, type Locale } from './i18n/messages'
+import type { PostcardAccess } from './memories/postcards/PostcardStudio'
 
 const initialRole: AppRole = 'parent'
 
@@ -52,9 +53,12 @@ const GrowthStoryOverlay = lazy(() => import('./tutorial/GrowthStoryOverlay'))
 // hideDeveloperTools (WELCOME-DEMO-REFINE-001): set by GuestApp only. The DEV
 // stage preview is then neither rendered nor applied, so no synthetic stage
 // can be active. Absent: the DEV-only tooling is unchanged.
-type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale; hideDeveloperTools?: boolean }
+// postcards (MT-E1.1): the trusted ready context from CloudApp or GuestApp,
+// forwarded to the child view's postcard entry. Absent: no entry. Withheld
+// while the DEV stage preview is active.
+type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale; hideDeveloperTools?: boolean; postcards?: PostcardAccess }
 
-function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools = false }: AppProps = {}) {
+function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools = false, postcards }: AppProps = {}) {
   const repository = useRepository()
   const punishmentSnapshot = useCallback(() => JSON.stringify(repository.getLeafPunishmentLedger()), [repository])
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
@@ -328,7 +332,8 @@ function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools
       </Suspense>}
 
       {role === 'parent' && guestPanel}
-      {role === 'child' ? <ChildPage treeState={treeState} practiceRecords={records} homeworkItems={homeworkItems} parentRewards={parentRewards} leafState={currentLeafState} onParentRewardsChange={setParentRewards} /> : role === 'teacher' ? <TeacherPage /> : <main className="layout">
+      {role === 'child' ? <ChildPage treeState={treeState} practiceRecords={records} homeworkItems={homeworkItems} parentRewards={parentRewards} leafState={currentLeafState} onParentRewardsChange={setParentRewards}
+        postcards={developerToolsAvailable && developerPreviewEnabled ? undefined : postcards} /> : role === 'teacher' ? <TeacherPage /> : <main className="layout">
         <section className="tree-panel">
           <div className="tree-header parent-view-header">
             <span className="badge">{roleLabel[role]} view</span>

@@ -129,7 +129,7 @@ export function GuestEntry({ locale, onLocaleChange, onShowLogin, onShowSignUp }
     {/* An unavailable probe never mounts the guest app, so nothing can look saved. */}
     {sessionOpen && guestBase && <div className="guest-session-host" ref={hostRef} tabIndex={-1} hidden={!showGuest} inert={!showGuest}>
       <Suspense key="guest" fallback={loading(t.loadingGuest)}>
-        <GuestApp base={guestBase} tracker={tracker} locale={locale} onUseAccount={requestSignIn} onHome={goHome} />
+        <GuestApp base={guestBase} tracker={tracker} locale={locale} onUseAccount={requestSignIn} onHome={goHome} visible={showGuest} />
       </Suspense>
     </div>}
     {!showGuest && <WelcomeScreen locale={locale} onLocaleChange={onLocaleChange} storageAvailable={entry.available}

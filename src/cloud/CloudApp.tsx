@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import App from '../App'
 import { CloudGate } from './CloudGate'
 import { BlockedScreen } from './BlockedScreen'
@@ -7,6 +7,7 @@ import { RepositoryProvider } from '../data/RepositoryProvider'
 import { createScopedStorage, getBrowserStorage, hasLegacyData, hasOwnerContradiction, type ScopedStorage } from '../storage/scopedStorage'
 import type { BlockedReason } from './BlockedScreen'
 import type { Locale } from '../i18n/messages'
+import type { PostcardAccess } from '../memories/postcards/PostcardStudio'
 
 type Resolution = { blocked: BlockedReason } | { scope: ScopedStorage; legacyPresent: boolean }
 
@@ -30,6 +31,9 @@ export default function CloudApp({ userId, locale }: { userId: string; locale?: 
   const [resolution] = useState(() => resolveAccountScope(userId))
   // Cleared only by a remount (sign-out/sign-in or page reload).
   const [contradicted, setContradicted] = useState(false)
+  // MT-E1.1: CloudGate mounts App only in its ready phase, inside this user's
+  // keyed provider, so the postcard context is this signed-in account, ready.
+  const postcards = useMemo<PostcardAccess>(() => ({ context: { kind: 'account', userId, status: 'ready' }, locale: locale ?? 'en' }), [userId, locale])
 
   if ('blocked' in resolution) return <BlockedScreen reason={resolution.blocked} />
   // Replacing the subtree unmounts the provider and the sync controller.
@@ -37,7 +41,7 @@ export default function CloudApp({ userId, locale }: { userId: string; locale?: 
   return <RepositoryProvider storage={resolution.scope}>
     <CloudGate userId={userId} scope={resolution.scope} legacyPresent={resolution.legacyPresent}
       onOwnershipContradiction={() => setContradicted(true)}>
-      <App growthStoryLocale={locale && FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined} />
+      <App growthStoryLocale={locale && FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined} postcards={postcards} />
     </CloudGate>
   </RepositoryProvider>
 }
