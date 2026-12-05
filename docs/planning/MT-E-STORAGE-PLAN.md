@@ -79,3 +79,7 @@ Within E1.2, review the small storage/security slice before album integration; w
 - Use focused tests during each approved increment and the existing high-risk acceptance checks at its exit. No application tests, live requests, provisioning or independent review were performed for this documentation revision.
 
 Next step: verify M1.3-R1 implementation acceptance, then prepare the scoped Claude instruction for the approved E0 proposal. E0's implementation boundary remains capture/rendering only. No additional architecture or cross-model plan review is requested. No implementation instructions, provider launch, schema change or milestone acceptance is produced here.
+
+**Update 2026-12-04.** M1.3-R1 implementation is accepted and E0 has been implemented (`MUSIC-TREE-MT-E0-IMPL-001`, not accepted; review pending). As planned, E0 stores nothing: its versioned snapshot is transport-neutral plain data without owner identifiers, object URLs or paths, and its PNG is an in-memory Blob, so either the later account store or the guest-local store can hold them. This hybrid plan is unchanged; E1.2 (after Postcard Studio, E1.1) remains the first storage milestone. See [Music Tree snapshots](../tree-snapshots.md).
+
+**Later update 2026-12-04.** E0 is accepted. E1.1 ([Postcard Studio](../postcard-studio.md)) is implemented as planned here, pending review: designs live only in component memory, nothing is stored or synchronized, and the composed card PNG is an internal Blob that E1.2 may later store. This plan and the E1.2 boundary are unchanged.

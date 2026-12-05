@@ -50,3 +50,15 @@ Prerequisite records inspected on 2026-11-29:
 - M1.3-R1: `MUSIC-TREE-M1-3-R1-001` is an accepted planning task; no `MUSIC-TREE-M1-3-R1-IMPL-001` directory was found. Planning acceptance does not establish correction implementation completion.
 
 PO explicitly clarified: **wait for M1.3-R1 implementation acceptance**. Hold MT-E0 instruction preparation until that gate is verified. This is a PO sequencing condition, not a new technical dependency on tutorial improvements. After the gate, prepare only the approved scoped Claude instruction using the existing workflow; retain focused independent implementation review before PO acceptance. No new task is activated and the completed M1 task records remain unchanged.
+
+## Status and priority clarification (2026-12-04)
+
+- The M1.3-R1 sequencing hold is cleared: `MUSIC-TREE-M1-3-R1-IMPL-001` is accepted (2026-11-30T20:32:08.842Z, completion marker present). The historical hold statements above remain as recorded.
+- The PO approved the updated minimum MT-E0 implementation scope in chat on 2026-12-04 (task `MUSIC-TREE-MT-E0-IMPL-001`, baseline `5494e6f`). Claude implemented it; **MT-E0 is not accepted**. Independent WORK review and PO acceptance are pending. MT-E1.1 and MT-E1.2 are neither started nor accepted.
+- Priority after E0 acceptance: **Postcard Studio (E1.1)**, then E1.2. The Music Time Capsule (E2.1/E2.2) remains deferred. Each still requires its own proposal and authorization.
+- The Hybrid Storage decision is unchanged. E0 introduces no storage of any kind.
+
+## Status update (2026-12-04, later)
+
+- MT-E0 is **accepted** (`MUSIC-TREE-MT-E0-IMPL-001/report.json`, accepted 2026-12-04T12:09:11.554Z; independent review 2: Accept). The earlier "not accepted" statements above are historical.
+- MT-E1.1 Postcard Studio was approved by the PO on 2026-12-04 and implemented under `MUSIC-TREE-MT-E1-1-IMPL-001` as a temporary, memory-only editor ([Postcard Studio](../postcard-studio.md)). It is **not accepted**; independent WORK review and PO acceptance are pending. E1.2 storage is not started; Time Capsule remains deferred.

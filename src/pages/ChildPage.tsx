@@ -21,12 +21,16 @@ import { localCalendarDate } from '../domain/localCalendarDate'
 import { selectDailyWater } from '../domain/water'
 import { replayHealth } from '../domain/health'
 import type { LeafState } from '../domain/leafGrowth'
+import { PostcardEntry, type PostcardAccess } from '../memories/postcards/PostcardStudio'
 
 // `today` (M1.3): an optional simulated display date for the memory-only
 // tutorial. Omitted, the page uses the system's local date exactly as before.
-type ChildPageProps = { treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void; today?: string }
+// `postcards` (MT-E1.1): the trusted, resolved context of a ready account or
+// guest tree, supplied only by CloudApp/GuestApp through App. Omitted (Welcome
+// samples, tutorial, any other use), the page has no postcard entry.
+type ChildPageProps = { treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void; today?: string; postcards?: PostcardAccess }
 
-export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange, today: suppliedToday }: ChildPageProps = {}) {
+export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange, today: suppliedToday, postcards }: ChildPageProps = {}) {
   const repository = useRepository()
   const profile = useMemo(() => repository.getChildProfile(), [repository])
   const avatar = CHILD_AVATARS.find((option) => option.id === profile.avatarId) ?? CHILD_AVATARS[0]
@@ -103,6 +107,7 @@ export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homew
           <HomeworkMissionCard items={homework} />
           <TodayPracticeCard practised={todayRecords.length > 0} minutes={todayRecords.reduce((sum, record) => sum + record.minutes, 0)} water={todayWater} health={currentHealth} visibleLeaves={leafState.visibleLeafCount} />
           <RecentRewardCard message={treeState.message} />
+          {postcards && <PostcardEntry context={postcards.context} locale={postcards.locale} />}
           <button type="button" className="memories-button" onClick={() => setMagicMessage('Your music memories are sparkling safely in the tree.')}>✧ Visit my music memories</button>
         </div>
       </div>
