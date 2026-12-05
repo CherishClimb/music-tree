@@ -3,6 +3,10 @@
 Date: 2026-11-29 (Europe/Berlin).
 Status: scope and acceptance criteria explicitly approved by PO in the subsequent chat instruction on 2026-11-29. Execution has not started. Prepare the scoped Claude instruction only after the PO's M1-3 sequencing condition is satisfied; normal intake and launch gates remain intact.
 
+**Update 2026-12-04.** The M1.3-R1 hold is cleared (see [current baseline and status](#current-baseline-and-status-2026-12-04)). MT-E0 was implemented under `MUSIC-TREE-MT-E0-IMPL-001` from baseline `5494e6fa9e41d87caca08aeb90b8e7778efaed97`; it is **not accepted**. Independent WORK review and PO acceptance are pending. Implemented API, guarantees and evidence: [Music Tree snapshots](../tree-snapshots.md).
+
+**Later update 2026-12-04.** MT-E0 is **accepted** (report accepted 2026-12-04T12:09:11.554Z; independent review 2 Accept). Its first consumer, Postcard Studio (E1.1), is implemented under `MUSIC-TREE-MT-E1-1-IMPL-001` and pending review; see [Postcard Studio](../postcard-studio.md).
+
 ## Alignment and execution gate
 
 **Pre-development outcome: ALIGNED.** A shared immutable visual snapshot directly supports the [approved creative memories decisions](MT-E-PO-DECISIONS.md). It avoids separate postcard/capsule capture logic, preserves authentic progress and leaves persistence to MT-E1.2 and MT-E2.1.
@@ -36,6 +40,8 @@ Use one explicit versioned plain-data type with capture timestamp and local cale
 - Relevant parent-reward/fruit display data, including existing status, limited to what is needed to reproduce the scene.
 
 Resolve the visual state using the same existing leaf, vacation and inactivity rules as ChildPage at the capture date. `getTreeState()` alone is insufficient: ChildPage replaces its leaf count with `getLeafState(date).visibleLeafCount` and applies the existing vacation/inactivity presentation. Preserve the original stage-specific leaf/fruit clustering; do not force every represented item into a new visible ornament.
+
+*2026-12-04: the leaf-clustering sentence is superseded by the accepted adaptive renderer (`MUSIC-TREE-ADAPTIVE-LEAF-SIZING-IMPL-001`): stage limits 28/42/54/75/87, a frozen final canopy above each limit, no bunches or numerical tree badges. The snapshot keeps the exact remaining balance N separately from the drawn leaves. Existing Music Fruit rendering is unchanged.*
 
 Capture synchronous getters into a detached copy before starting asset loading or PNG work. The typed snapshot is deeply readonly; deep-freeze the created object so accidental nested mutation fails during development/tests. Validation checks the version, dates, finite values, known artwork IDs and bounded positions without silently upgrading, normalizing away or replacing invalid source content. Reject unsupported versions without discarding the caller's input.
 
@@ -95,7 +101,7 @@ Hybrid persistence and memory export/import remain required later: private accou
 | Failure/cleanup | Reject invalid/unsupported data and unreadable positions; test failed assets/rasterization, cancellation and URL cleanup. No fallback sample tree, blank successful PNG or partial-success output. |
 | Visual quality | Inspect a synthetic stage-1 and populated mature-tree PNG and compare with their source scenes. Check 390px and 1280px preview fit, no clipping, real leaf gradients/glow and deterministic static output. Use permitted programmatic browser checks; screenshots/Computer Use need the project's separate authorization. Disclose unavailable visual evidence. |
 
-During implementation run focused snapshot, rendering and context tests. At this high-risk milestone's acceptance boundary run `npm test -- --maxWorkers=2`, `npm run lint`, `npm run build` and scoped whitespace checks, including new untracked files. Use the existing permitted browser harness when available; if PNG verification requires a new dependency/tool permission, report the specific need instead of installing one or accepting markup-only evidence.
+During implementation run focused snapshot, rendering and context tests. At this high-risk milestone's acceptance boundary run `npm test -- --maxWorkers=2`, `npm run lint`, both TypeScript project checks, `npm run build` and scoped whitespace checks, including new untracked files. Use the existing permitted browser harness when available; if PNG verification requires a new dependency/tool permission, report the specific need instead of installing one or accepting markup-only evidence.
 
 These are future acceptance checks, not executed results. Historical M1 review results are prerequisite evidence only; they do not prove a future E0 change passes. Independent WORK review must examine alignment, actual implementation/integration and verification/risk before PO acceptance.
 
@@ -112,3 +118,11 @@ PO approved this MT-E0 scope and acceptance criteria and explicitly clarified: w
 Read/reused: AGENTS.md, CLAUDE.md and docs/ai/DEVELOPMENT_WORKFLOW.md; current ACTIVE_TASK; coordinating `C:/Users/viven/Desktop/Website Curigrove/docs/account-architecture/ROADMAP.md`; prior M1 acceptance/review context; M1.2-R1 review-1; the new PO approval; ChildPage, MusicTree/idPrefix tests, MusicFriends, RepositoryProvider, localRepository types/getters, scoped storage and existing domain/artwork interfaces.
 
 Repository identity previously verified and reused for planning: `dev/music-tree-auth-001`, HEAD `496bf515413033f2fe6a7e8f7b6229e80e00a43c`. Working-tree/index state was inspected again for this documentation task: many pre-existing tracked/untracked changes, no staged changes. No application tests, live data inspection, browser actions or independent implementation review were performed for this documentation-only proposal. No new task engine record or acceptance marker was created.
+
+## Current baseline and status (2026-12-04)
+
+- **Baseline.** Accepted and published `5494e6fa9e41d87caca08aeb90b8e7778efaed97` on `dev/music-tree-auth-001` (supersedes the 2026-11-29 planning identity above). Before implementation the tracked tree had no modifications; only local `.ai/` records and `docs/ai/ACTIVE_TASK.md` were untracked.
+- **Hold cleared.** `MUSIC-TREE-M1-3-R1-IMPL-001/report.json` is `accepted` (2026-11-30T20:32:08.842Z) with a matching completion marker. The renderer fix, Welcome refinement and adaptive leaf sizing tasks are also accepted. These are inspected task records, not new regression runs.
+- **Rendering.** Captures reuse the accepted renderer unchanged: adaptive leaf sizing as noted above, the 2-leaf new-tree baseline (version 3) and every saved baseline without normalization.
+- **Implementation.** Delivered within the approved file boundary (`src/memories/**` and these documents); no existing source, style, test, dependency or configuration file changed. Review 1 (cross-model) found no required changes and could not verify only the real browser PNG export; that export was verified in headless Chrome on 2026-12-04 with PO authorization (cycle 2). Safari and real devices remain unverified; see [Music Tree snapshots](../tree-snapshots.md#verification-and-evidence).
+- **Next.** Follow-up independent WORK review of cycle 2 (high risk), then PO acceptance. Postcard Studio (E1.1) is the next priority after acceptance and needs its own authorization; Time Capsule remains deferred.
