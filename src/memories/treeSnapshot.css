@@ -1,0 +1,68 @@
+/* MT-E0 static snapshot scene. Scoped to .tree-snapshot-scene; the shared tree,
+   creature and avatar artwork keep their own existing styles (index.css,
+   creatures.css). The world uses the live friends' placement classes. */
+.tree-snapshot-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 400 / 460;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: center;
+}
+
+.tree-snapshot-backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.tree-snapshot-scene .tree-snapshot-world {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+}
+
+/* The live child scene caps the tree width (index.css); a snapshot fills its frame. */
+.tree-snapshot-scene .tree-snapshot-world .music-tree {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.tree-snapshot-avatar {
+  position: absolute;
+  z-index: 4;
+  top: 3%;
+  left: 3.5%;
+  width: 14%;
+}
+
+.tree-snapshot-avatar svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 12px rgba(64, 95, 137, 0.22));
+}
+
+/* Captured scenes are static: every animation and transition is frozen. Only
+   the test-only preview opts into motion, and then the existing
+   prefers-reduced-motion rules of the shared artwork still apply. */
+.tree-snapshot-scene:not([data-motion='preview']) *,
+.tree-snapshot-scene:not([data-motion='preview']) *::before,
+.tree-snapshot-scene:not([data-motion='preview']) *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-snapshot-scene *,
+  .tree-snapshot-scene *::before,
+  .tree-snapshot-scene *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
