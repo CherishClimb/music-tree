@@ -10,7 +10,7 @@ import type { LocalRepository } from '../../data/localRepository'
 import { SCENE_FIXTURES, syntheticRepository } from '../testing/snapshotFixtures'
 import { SNAPSHOT_LAYOUT_WIDTH, type TemporaryUrls } from '../snapshotImage'
 import type { TreeSnapshotContext } from '../treeSnapshot'
-import { CARD_HEIGHT, CARD_WIDTH, DECORATION_SIZE, MAX_DECORATIONS } from './postcardDesign'
+import { CARD_HEIGHT, CARD_WIDTH, clampMessagePosition, DECORATION_SIZE, DEFAULT_MESSAGE_POSITION, MAX_DECORATIONS, messageLayout, MOVE_STEP, MOVE_STEP_LARGE } from './postcardDesign'
 import { PostcardEnvironmentContext, readBlobAsDataUrl, type PostcardEnvironment } from './postcardEnvironment'
 import type { SavePlatform } from './postcardExport'
 import { DOWNLOAD_GUARD_MS, PostcardEntry } from './PostcardStudio'
@@ -93,7 +93,8 @@ async function openStudio() {
   fireEvent.click(entry())
   return await within(dialog()).findByRole('group', { name: /^Your postcard/ })
 }
-const decorations = () => within(dialog()).queryAllByRole('button', { name: /^(Star|Music note|Two notes|Ribbon) \d+$/ })
+const DECORATION_NAMES = ['Star', 'Music note', 'Two notes', 'Ribbon', 'Snowflake', 'Heart', 'Smiley face', 'Diamond', 'Flower']
+const decorations = () => within(dialog()).queryAllByRole('button', { name: new RegExp(`^(${DECORATION_NAMES.join('|')}) \\d+$`) })
 const position = (element: Element) => {
   const transform = element.querySelector('g[transform]')?.getAttribute('transform') ?? ''
   const [, x, y] = /translate\(([-\d.]+) ([-\d.]+)\)/.exec(transform) ?? []
@@ -190,12 +191,14 @@ describe('opening and the fixed source', () => {
 })
 
 describe('editing', () => {
-  it('offers three scenery treatments', async () => {
+  it('offers six scenery treatments', async () => {
     setup()
     await openStudio()
     expect(svg().getAttribute('data-treatment')).toBe('frost')
     expect((within(dialog()).getByRole('radio', { name: 'Frosty morning' }) as HTMLInputElement).checked).toBe(true)
-    for (const [name, treatment] of [['Starry night', 'night'], ['Cozy cabin', 'cabin'], ['Frosty morning', 'frost']]) {
+    expect(within(dialog()).getAllByRole('radio')).toHaveLength(6)
+    for (const [name, treatment] of [['Starry night', 'night'], ['Cozy cabin', 'cabin'], ['Christmas Glow', 'christmas'], ['Ice Palace', 'ice'],
+      ['Enchanted Flower Garden', 'garden'], ['Frosty morning', 'frost']]) {
       fireEvent.click(within(dialog()).getByRole('radio', { name }))
       expect(svg().getAttribute('data-treatment')).toBe(treatment)
     }
@@ -295,6 +298,179 @@ describe('editing', () => {
     expect(svg().getAttribute('data-treatment')).toBe('frost')
     expect((within(dialog()).getByRole('textbox', { name: 'Message (optional)' }) as HTMLInputElement).value).toBe('')
     expect(captureRaster).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('creative editing polish', () => {
+  const messageInput = () => within(dialog()).getByRole('textbox', { name: 'Message (optional)' }) as HTMLInputElement
+  const messageOnCard = () => within(dialog()).getByRole('button', { name: /^Message on the card: / })
+  const messagePlace = () => {
+    const layer = svg().querySelector('[data-postcard-layer="message"]')
+    return { x: Number(layer?.getAttribute('data-message-x')), y: Number(layer?.getAttribute('data-message-y')) }
+  }
+  /** Card units → the test's client coordinates (the card is drawn at half size). */
+  const client = (x: number, y: number) => ({ clientX: CARD_RECT.left + x / 2, clientY: CARD_RECT.top + y / 2 })
+  const expectInside = (message: string) => {
+    const layout = messageLayout({ message, messagePosition: messagePlace() })
+    expect(layout).toMatchObject(messagePlace())
+    expect(layout.box.x).toBeGreaterThanOrEqual(0)
+    expect(layout.box.y).toBeGreaterThanOrEqual(0)
+    expect(layout.box.x + layout.box.width).toBeLessThanOrEqual(CARD_WIDTH)
+    expect(layout.box.y + layout.box.height).toBeLessThanOrEqual(CARD_HEIGHT)
+  }
+
+  it('shows a decoration palette of nine icons with localized names, tooltips and no visible words', async () => {
+    setup()
+    await openStudio()
+    const palette = Array.from(dialog().querySelectorAll<HTMLButtonElement>('.postcard-add-button'))
+    expect(palette.map((item) => item.getAttribute('aria-label'))).toEqual(DECORATION_NAMES.map((name) => `Add ${name}`))
+    for (const item of palette) {
+      expect(item.title).toBe(item.getAttribute('aria-label'))
+      expect(item.textContent?.trim()).toBe('')
+      expect(item.querySelector('svg.postcard-decoration-icon[aria-hidden="true"]')).not.toBeNull()
+      expect(item.querySelector('text')).toBeNull()
+    }
+    // Essential labels stay.
+    expect(within(dialog()).getByText('Decorations')).toBeTruthy()
+    expect(within(dialog()).getByText('Scenery')).toBeTruthy()
+    expect(within(dialog()).getByRole('button', { name: 'Preview card' })).toBeTruthy()
+    expect(within(dialog()).getByText(/^Music Tree does not keep this card/)).toBeTruthy()
+    // Every new kind is placed, selected and removed like the original four.
+    for (const name of ['Snowflake', 'Heart', 'Smiley face', 'Diamond', 'Flower']) {
+      add(name)
+      expect(decorations().at(-1)?.getAttribute('aria-label')).toBe(`${name} ${decorations().length}`)
+      expect(decorations().at(-1)?.getAttribute('aria-pressed')).toBe('true')
+    }
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Remove Flower 5' }))
+    expect(decorations()).toHaveLength(4)
+  })
+
+  it('marks the selected decoration with a soft glow and a solid focus ring, never a dotted circle', async () => {
+    setup()
+    await openStudio()
+    add('Heart')
+    add('Diamond')
+    const [heart, diamond] = decorations()
+    expect(diamond.getAttribute('data-selected')).toBe('true')
+    expect(diamond.querySelector('.postcard-selection-glow')).not.toBeNull()
+    expect(heart.querySelector('.postcard-selection-glow')).toBeNull()
+    expect(svg().querySelectorAll('[stroke-dasharray]:not([data-postcard-layer="scenery"] *)')).toHaveLength(0)
+    // The keyboard ring exists for every decoration and is shown only by :focus-visible.
+    for (const item of decorations()) {
+      const rings = item.querySelectorAll('.postcard-focus-ring circle')
+      expect(rings).toHaveLength(2)
+      for (const ring of rings) expect(ring.getAttribute('stroke-dasharray')).toBeNull()
+    }
+    // The ring is shown only after keyboard input; a pointer switches to the glow alone.
+    expect(dialog().getAttribute('data-input')).toBe('keyboard')
+    fireEvent.pointerDown(diamond, { pointerId: 11, clientX: 150, clientY: 110 })
+    fireEvent.pointerUp(svg(), { pointerId: 11, clientX: 150, clientY: 110 })
+    expect(dialog().getAttribute('data-input')).toBe('pointer')
+    fireEvent.keyDown(heart, { key: 'Tab' })
+    expect(dialog().getAttribute('data-input')).toBe('keyboard')
+    act(() => heart.focus())
+    expect(decorations()[0].getAttribute('data-selected')).toBe('true')
+    expect(decorations()[0].querySelector('.postcard-selection-glow')).not.toBeNull()
+    expect(decorations()[1].querySelector('.postcard-selection-glow')).toBeNull()
+  })
+
+  it('moves the message by dragging, tapping a spot and the arrow keys', async () => {
+    setup()
+    await openStudio()
+    expect(within(dialog()).queryByRole('button', { name: /^Message on the card/ })).toBeNull()
+    fireEvent.change(messageInput(), { target: { value: 'Hi' } })
+    expect(messagePlace()).toEqual(DEFAULT_MESSAGE_POSITION)
+    expect(within(dialog()).getByText(/^To move your message, pick it on the card/)).toBeTruthy()
+    expect(messageOnCard().getAttribute('aria-label')).toBe('Message on the card: Hi')
+    // Drag: grabbed 13 units below its centre, it keeps that offset instead of jumping.
+    fireEvent.pointerDown(messageOnCard(), { pointerId: 5, ...client(500, 1206) })
+    expect(messageOnCard().getAttribute('aria-pressed')).toBe('true')
+    expect(messageOnCard().querySelector('.postcard-selection-glow')).not.toBeNull()
+    fireEvent.pointerMove(svg(), { pointerId: 5, ...client(400, 713) })
+    fireEvent.pointerUp(svg(), { pointerId: 5, ...client(400, 713) })
+    expect(messagePlace()).toEqual({ x: 400, y: 700 })
+    // Tap to place, clamped so the whole message stays on the card.
+    fireEvent.pointerDown(svg(), { pointerId: 6, ...client(100, 20) })
+    fireEvent.pointerUp(svg(), { pointerId: 6, ...client(100, 20) })
+    expect(messagePlace()).toEqual(clampMessagePosition('Hi', { x: 100, y: 20 }))
+    expect(messagePlace().y).toBeGreaterThan(20)
+    // Keyboard.
+    act(() => messageOnCard().focus())
+    const start = messagePlace()
+    fireEvent.keyDown(messageOnCard(), { key: 'ArrowRight' })
+    fireEvent.keyDown(messageOnCard(), { key: 'ArrowDown', shiftKey: true })
+    expect(messagePlace()).toEqual({ x: start.x + MOVE_STEP, y: start.y + MOVE_STEP_LARGE })
+    // A selected decoration still gets the tap, not the message.
+    add('Flower')
+    const before = messagePlace()
+    fireEvent.pointerDown(svg(), { pointerId: 7, ...client(600, 900) })
+    expect(messagePlace()).toEqual(before)
+    expect(decorations()[0].getAttribute('data-selected')).toBe('true')
+  })
+
+  it('keeps the whole message inside the card after text edits, longer lines and CJK text', async () => {
+    setup()
+    await openStudio()
+    fireEvent.change(messageInput(), { target: { value: 'Hi' } })
+    fireEvent.pointerDown(messageOnCard(), { pointerId: 8, ...client(500, 1193) })
+    fireEvent.pointerMove(svg(), { pointerId: 8, ...client(1000, 1400) })
+    fireEvent.pointerUp(svg(), { pointerId: 8, ...client(1000, 1400) })
+    expectInside('Hi')
+    for (const value of ['Hello from my Music Tree', 'W'.repeat(80), '音乐树'.repeat(30), 'Liebe Oma, mein Musikbaum hat heute ein neues Blatt bekommen!']) {
+      fireEvent.change(messageInput(), { target: { value } })
+      expectInside(value)
+      expect(svg().querySelectorAll('[data-postcard-layer="message"] text').length).toBeLessThanOrEqual(3)
+    }
+  })
+
+  it('clearing the message or starting over brings it back to the message area', async () => {
+    setup()
+    await openStudio()
+    fireEvent.change(messageInput(), { target: { value: 'Hello' } })
+    act(() => messageOnCard().focus())
+    fireEvent.keyDown(messageOnCard(), { key: 'ArrowUp', shiftKey: true })
+    expect(messagePlace()).not.toEqual(DEFAULT_MESSAGE_POSITION)
+    fireEvent.change(messageInput(), { target: { value: '' } })
+    expect(within(dialog()).queryByRole('button', { name: /^Message on the card/ })).toBeNull()
+    fireEvent.change(messageInput(), { target: { value: 'Again' } })
+    expect(messagePlace()).toEqual(DEFAULT_MESSAGE_POSITION)
+    expect(messageOnCard().getAttribute('aria-pressed')).toBe('false')
+    fireEvent.keyDown(messageOnCard(), { key: 'ArrowLeft' })
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Start over' }))
+    expect(messageInput().value).toBe('')
+    fireEvent.change(messageInput(), { target: { value: 'Fresh' } })
+    expect(messagePlace()).toEqual(DEFAULT_MESSAGE_POSITION)
+  })
+
+  it('preview and download use the exact scene, decorations and message place, without editor-only marks; Back keeps them', async () => {
+    setup()
+    await openStudio()
+    fireEvent.click(within(dialog()).getByRole('radio', { name: 'Ice Palace' }))
+    add('Snowflake')
+    add('Smiley face')
+    fireEvent.change(messageInput(), { target: { value: 'Warm wishes' } })
+    fireEvent.pointerDown(messageOnCard(), { pointerId: 9, ...client(500, 1193) })
+    fireEvent.pointerMove(svg(), { pointerId: 9, ...client(420, 640) })
+    fireEvent.pointerUp(svg(), { pointerId: 9, ...client(420, 640) })
+    act(() => messageOnCard().focus())
+    const place = messagePlace()
+    const stickers = decorations().map((item) => item.querySelector('g[transform]')?.getAttribute('transform'))
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Preview card' }))
+    await within(dialog()).findByRole('img', { name: /^Your finished postcard\. Ice Palace\. “Warm wishes”/ })
+    const markup = composeRaster.mock.calls[0][0] as string
+    const composed = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement
+    expect(composed.getAttribute('data-treatment')).toBe('ice')
+    expect(composed.querySelector('[data-scene="ice"]')).not.toBeNull()
+    const layer = composed.querySelector('[data-postcard-layer="message"]')
+    expect({ x: Number(layer?.getAttribute('data-message-x')), y: Number(layer?.getAttribute('data-message-y')) }).toEqual(place)
+    expect(Array.from(composed.querySelectorAll('[data-postcard-layer="decorations"] > [data-decoration-kind] > g[transform]'), (item) => item.getAttribute('transform'))).toEqual(stickers)
+    expect(composed.querySelectorAll('[data-editor-only], .postcard-focus-ring, .postcard-selection-glow, [role], [tabindex], [aria-pressed]')).toHaveLength(0)
+    expect(markup).not.toMatch(/selection-glow|focus-ring|stroke-dasharray/)
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to editing' }))
+    expect(messagePlace()).toEqual(place)
+    expect(decorations().map((item) => item.querySelector('g[transform]')?.getAttribute('transform'))).toEqual(stickers)
+    expect(svg().getAttribute('data-treatment')).toBe('ice')
+    expect(messageInput().value).toBe('Warm wishes')
   })
 })
 

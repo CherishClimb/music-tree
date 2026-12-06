@@ -23,11 +23,11 @@ const EDGE_MARGIN = 8
 export const MOVE_STEP = 20
 export const MOVE_STEP_LARGE = 60
 
-export const TREATMENTS = ['frost', 'night', 'cabin'] as const
+export const TREATMENTS = ['frost', 'night', 'cabin', 'christmas', 'ice', 'garden'] as const
 export type TreatmentId = typeof TREATMENTS[number]
 export const DEFAULT_TREATMENT: TreatmentId = 'frost'
 
-export const DECORATION_KINDS = ['star', 'note', 'notes', 'ribbon'] as const
+export const DECORATION_KINDS = ['star', 'note', 'notes', 'ribbon', 'snowflake', 'heart', 'smiley', 'diamond', 'flower'] as const
 export type DecorationKind = typeof DECORATION_KINDS[number]
 
 // ---------------------------------------------------------------------------
@@ -44,38 +44,67 @@ type TreatmentPaint = {
   photoLine: string
   frame?: readonly { inset: number; color: string; width: number; dash?: string }[]
   text: string
+  /** A soft outline behind the message, so it stays readable wherever it is moved. */
+  textHalo: string
   footer: string
 }
 
 export const TREATMENT_PAINT: Record<TreatmentId, TreatmentPaint> = {
   frost: {
     background: ['#f5f9ff', '#d9e7f7'], dots: { color: '#ffffff', opacity: 0.95 },
-    mat: '#ffffff', matLine: '#c3d6ee', photoLine: '#ffffff', text: '#27426b', footer: '#6f8bb3',
+    mat: '#ffffff', matLine: '#c3d6ee', photoLine: '#ffffff', text: '#27426b', textHalo: '#f5f9ff', footer: '#6f8bb3',
   },
   night: {
     background: ['#1c2752', '#34497f'], dots: { color: '#eef3ff', opacity: 0.55 }, glow: '#7f9be0',
-    mat: '#f4ebcf', matLine: '#d9c48c', photoLine: '#fff8e4', text: '#f6efda', footer: '#c9d3f2',
+    mat: '#f4ebcf', matLine: '#d9c48c', photoLine: '#fff8e4', text: '#f6efda', textHalo: '#1c2752', footer: '#c9d3f2',
   },
   cabin: {
     background: ['#fcf6ea', '#f1e2c4'], dots: { color: '#ffffff', opacity: 0.8 },
-    mat: '#fffaf0', matLine: '#d8c39b', photoLine: '#fffaf0', text: '#4b3524', footer: '#7b6146',
+    mat: '#fffaf0', matLine: '#d8c39b', photoLine: '#fffaf0', text: '#4b3524', textHalo: '#fcf6ea', footer: '#7b6146',
     frame: [{ inset: 24, color: '#4f7a5a', width: 10 }, { inset: 44, color: '#b5484f', width: 3, dash: '2 12' }],
+  },
+  // The three illustrated scenes (PostcardCard's Scene) paint over this base.
+  christmas: {
+    background: ['#1d4a37', '#0f2c22'], dots: { color: '#ffffff', opacity: 0.7 }, glow: '#ffcf6e',
+    mat: '#fff6e3', matLine: '#d9b25c', photoLine: '#fff6e3', text: '#fff1cf', textHalo: '#123526', footer: '#f3d48c',
+  },
+  ice: {
+    background: ['#0e2346', '#2f5f93'], dots: { color: '#e9fbff', opacity: 0.6 }, glow: '#7fe8d8',
+    mat: '#eef9ff', matLine: '#9fd3ea', photoLine: '#ffffff', text: '#effbff', textHalo: '#15325c', footer: '#bfe6f5',
+  },
+  garden: {
+    background: ['#fff2f7', '#e6f4dc'], dots: { color: '#fff3b0', opacity: 0.85 }, glow: '#ffd6ea',
+    mat: '#fffdf8', matLine: '#e3b9cf', photoLine: '#fffdf8', text: '#5b2b57', textHalo: '#fff6f1', footer: '#8c5a86',
   },
 }
 
 /** Sticker colours: flat and outlined, unlike the tree's translucent leaves and fruits. */
-export const DECORATION_COLORS: Record<DecorationKind, string> = { star: '#f0b93a', note: '#7a5cc9', notes: '#3d7ad6', ribbon: '#d24b63' }
+export const DECORATION_COLORS: Record<DecorationKind, string> = {
+  star: '#f0b93a', note: '#7a5cc9', notes: '#3d7ad6', ribbon: '#d24b63',
+  snowflake: '#5aa9e6', heart: '#e2557a', smiley: '#f4c430', diamond: '#3fb6c6', flower: '#e77fb3',
+}
 
 export type Decoration = { readonly id: string; readonly kind: DecorationKind; readonly x: number; readonly y: number }
+export type Point = { readonly x: number; readonly y: number }
 export type PostcardDesign = {
   readonly treatment: TreatmentId
   readonly decorations: readonly Decoration[]
   readonly message: string
+  /**
+   * Centre of the wrapped message block in card units. Always a valid,
+   * clamped position for the current text (see messageLayout).
+   */
+  readonly messagePosition: Point
   /** Next decoration serial; IDs are never reused within one design. */
   readonly serial: number
 }
 
-export const INITIAL_DESIGN: PostcardDesign = Object.freeze({ treatment: DEFAULT_TREATMENT, decorations: Object.freeze([]) as readonly Decoration[], message: '', serial: 0 })
+/** Where a message starts: the centre of the existing message area below the photo. */
+export const DEFAULT_MESSAGE_POSITION: Point = Object.freeze({ x: MESSAGE_AREA.x + MESSAGE_AREA.width / 2, y: MESSAGE_AREA.y + MESSAGE_AREA.height / 2 })
+
+export const INITIAL_DESIGN: PostcardDesign = Object.freeze({
+  treatment: DEFAULT_TREATMENT, decorations: Object.freeze([]) as readonly Decoration[], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, serial: 0,
+})
 
 /**
  * Default spots: the photo's corners and the card margins, so new stickers
@@ -99,6 +128,8 @@ export type DesignAction =
   | { type: 'nudge'; id: string; dx: number; dy: number }
   | { type: 'remove'; id: string }
   | { type: 'message'; message: string }
+  | { type: 'messageMove'; x: number; y: number }
+  | { type: 'messageNudge'; dx: number; dy: number }
   | { type: 'reset' }
 
 /** Pure; returns the same object when an action changes nothing (for example a ninth decoration). */
@@ -130,7 +161,17 @@ export function designReducer(design: PostcardDesign, action: DesignAction): Pos
     }
     case 'message': {
       const message = limitMessage(action.message)
-      return message === design.message ? design : { ...design, message }
+      if (message === design.message) return design
+      // An emptied message forgets its place: the next one starts in the message area again.
+      const wanted = displayMessage(message) ? design.messagePosition : DEFAULT_MESSAGE_POSITION
+      return { ...design, message, messagePosition: samePoint(clampMessagePosition(message, wanted), design.messagePosition) }
+    }
+    case 'messageMove':
+    case 'messageNudge': {
+      if (!displayMessage(design.message)) return design
+      const wanted = action.type === 'messageMove' ? action : { x: design.messagePosition.x + action.dx, y: design.messagePosition.y + action.dy }
+      const messagePosition = samePoint(clampMessagePosition(design.message, wanted), design.messagePosition)
+      return messagePosition === design.messagePosition ? design : { ...design, messagePosition }
     }
     case 'reset':
       return INITIAL_DESIGN
@@ -220,4 +261,54 @@ export function wrapMessage(raw: string, maxWidth: number = MESSAGE_AREA.width):
   // Unreachable with MESSAGE_MAX_LENGTH: 80 widest glyphs fit in 3 lines at the smallest size.
   const fontSize = MESSAGE_FONT_SIZES[MESSAGE_FONT_SIZES.length - 1]
   return { lines: wrapAt(text, fontSize, maxWidth), fontSize }
+}
+
+// ---------------------------------------------------------------------------
+// Message placement
+// ---------------------------------------------------------------------------
+
+/** Clear space between the whole message and the card's edge, in card units. */
+export const MESSAGE_EDGE_MARGIN = 28
+
+export type MessageLayout = WrappedMessage & {
+  /** The clamped centre of the block. */
+  x: number
+  y: number
+  lineHeight: number
+  /** The block's bounds: widest estimated line × all lines. */
+  box: { x: number; y: number; width: number; height: number }
+  /** Baseline of the first line. */
+  firstBaseline: number
+}
+
+const samePoint = (next: Point, previous: Point) => next.x === previous.x && next.y === previous.y ? previous : next
+
+function blockSize(raw: string) {
+  const wrapped = wrapMessage(raw)
+  const lineHeight = wrapped.fontSize * MESSAGE_LINE_HEIGHT
+  const width = Math.max(0, ...wrapped.lines.map((line) => textWidth(line, wrapped.fontSize)))
+  return { wrapped, lineHeight, width, height: wrapped.lines.length * lineHeight }
+}
+
+/**
+ * The nearest centre at which the whole wrapped message (its estimated, never
+ * underestimated width and every line) stays inside the card.
+ */
+export function clampMessagePosition(raw: string, wanted: Point): Point {
+  const { width, height } = blockSize(raw)
+  const clamp = (value: number, size: number, limit: number, fallback: number) => {
+    const low = size / 2 + MESSAGE_EDGE_MARGIN
+    const high = limit - size / 2 - MESSAGE_EDGE_MARGIN
+    const target = Number.isFinite(value) ? value : fallback
+    return Math.round(low > high ? limit / 2 : Math.min(high, Math.max(low, target)))
+  }
+  return { x: clamp(wanted.x, width, CARD_WIDTH, DEFAULT_MESSAGE_POSITION.x), y: clamp(wanted.y, height, CARD_HEIGHT, DEFAULT_MESSAGE_POSITION.y) }
+}
+
+/** Everything the card needs to draw the message at its place (shared by the editor and the composed image). */
+export function messageLayout(design: Pick<PostcardDesign, 'message' | 'messagePosition'>): MessageLayout {
+  const { wrapped, lineHeight, width, height } = blockSize(design.message)
+  const { x, y } = clampMessagePosition(design.message, design.messagePosition)
+  const top = y - height / 2
+  return { ...wrapped, x, y, lineHeight, box: { x: x - width / 2, y: top, width, height }, firstBaseline: top + wrapped.fontSize * 0.95 }
 }

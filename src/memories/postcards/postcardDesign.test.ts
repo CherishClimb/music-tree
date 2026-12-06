@@ -1,9 +1,9 @@
 // MT-E1.1: the temporary design model (pure, synthetic data only).
 import { describe, expect, it } from 'vitest'
 import {
-  CARD_HEIGHT, CARD_WIDTH, clampPosition, DECORATION_KINDS, DECORATION_SIZE, DEFAULT_SLOTS, DEFAULT_TREATMENT, designReducer, displayMessage,
-  INITIAL_DESIGN, isDesignChanged, limitMessage, MAX_DECORATIONS, MESSAGE_AREA, MESSAGE_FONT_SIZES, MESSAGE_MAX_LENGTH, MESSAGE_MAX_LINES,
-  estimateCharWidth, TREATMENTS, wrapMessage, type PostcardDesign,
+  CARD_HEIGHT, CARD_WIDTH, clampMessagePosition, clampPosition, DECORATION_KINDS, DECORATION_SIZE, DEFAULT_MESSAGE_POSITION, DEFAULT_SLOTS, DEFAULT_TREATMENT,
+  designReducer, displayMessage, INITIAL_DESIGN, isDesignChanged, limitMessage, MAX_DECORATIONS, MESSAGE_AREA, MESSAGE_EDGE_MARGIN, MESSAGE_FONT_SIZES,
+  MESSAGE_LINE_HEIGHT, MESSAGE_MAX_LENGTH, MESSAGE_MAX_LINES, messageLayout, estimateCharWidth, TREATMENTS, wrapMessage, type DesignAction, type PostcardDesign,
 } from './postcardDesign'
 
 const withDecorations = (count: number) => Array.from({ length: count }).reduce<PostcardDesign>((design, _item, index) =>
@@ -12,13 +12,16 @@ const half = DECORATION_SIZE / 2
 
 describe('design reducer', () => {
   it('starts unchanged with the default treatment, no decorations and no message', () => {
-    expect(INITIAL_DESIGN).toEqual({ treatment: DEFAULT_TREATMENT, decorations: [], message: '', serial: 0 })
+    expect(INITIAL_DESIGN).toEqual({ treatment: DEFAULT_TREATMENT, decorations: [], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, serial: 0 })
     expect(Object.isFrozen(INITIAL_DESIGN)).toBe(true)
+    expect(Object.isFrozen(INITIAL_DESIGN.messagePosition)).toBe(true)
+    // The message starts in the centre of the existing message area below the photo.
+    expect(DEFAULT_MESSAGE_POSITION).toEqual({ x: MESSAGE_AREA.x + MESSAGE_AREA.width / 2, y: MESSAGE_AREA.y + MESSAGE_AREA.height / 2 })
     expect(isDesignChanged(INITIAL_DESIGN)).toBe(false)
   })
 
-  it('selects each of the three treatments and ignores unknown ones', () => {
-    expect(TREATMENTS).toEqual(['frost', 'night', 'cabin'])
+  it('selects each of the six treatments and ignores unknown ones', () => {
+    expect(TREATMENTS).toEqual(['frost', 'night', 'cabin', 'christmas', 'ice', 'garden'])
     for (const treatment of TREATMENTS) expect(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment }).treatment).toBe(treatment)
     expect(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment: 'blossom' as never })).toBe(INITIAL_DESIGN)
     expect(isDesignChanged(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment: 'night' }))).toBe(true)
@@ -33,8 +36,12 @@ describe('design reducer', () => {
     expect(full.decorations.map(({ x, y }) => ({ x, y }))).toEqual(DEFAULT_SLOTS.map((slot) => clampPosition(slot.x, slot.y)))
     expect(designReducer(full, { type: 'add', kind: 'star' })).toBe(full)
     expect(designReducer(INITIAL_DESIGN, { type: 'add', kind: 'leaf' as never })).toBe(INITIAL_DESIGN)
-    // Only stars, notes and ribbons: nothing that looks like an earned leaf or fruit.
-    expect(DECORATION_KINDS).toEqual(['star', 'note', 'notes', 'ribbon'])
+    // The four original stickers plus the five approved ones; nothing that looks like an earned leaf or fruit.
+    expect(DECORATION_KINDS).toEqual(['star', 'note', 'notes', 'ribbon', 'snowflake', 'heart', 'smiley', 'diamond', 'flower'])
+    for (const kind of DECORATION_KINDS) expect(designReducer(INITIAL_DESIGN, { type: 'add', kind }).decorations[0].kind).toBe(kind)
+    // Nine kinds, still at most eight on one card.
+    const mixed = [...DECORATION_KINDS].reduce<PostcardDesign>((design, kind) => designReducer(design, { type: 'add', kind }), INITIAL_DESIGN)
+    expect(mixed.decorations.map((item) => item.kind)).toEqual(DECORATION_KINDS.slice(0, MAX_DECORATIONS))
   })
 
   it('moves, nudges and keeps every sticker entirely on the card', () => {
@@ -71,8 +78,74 @@ describe('design reducer', () => {
     let design = withDecorations(4)
     design = designReducer(design, { type: 'treatment', treatment: 'cabin' })
     design = designReducer(design, { type: 'message', message: 'Happy holidays' })
+    design = designReducer(design, { type: 'messageMove', x: 300, y: 80 })
+    expect(design.messagePosition).not.toEqual(DEFAULT_MESSAGE_POSITION)
     expect(isDesignChanged(design)).toBe(true)
     expect(designReducer(design, { type: 'reset' })).toBe(INITIAL_DESIGN)
+  })
+})
+
+describe('message placement', () => {
+  const apply = (...actions: DesignAction[]) => actions.reduce(designReducer, INITIAL_DESIGN)
+  /** The whole wrapped block, by the same never-underestimating width estimate as the wrapping. */
+  const insideCard = (design: PostcardDesign) => {
+    const layout = messageLayout(design)
+    expect(layout.x).toBe(design.messagePosition.x)
+    expect(layout.y).toBe(design.messagePosition.y)
+    const widest = Math.max(...layout.lines.map((line) => Array.from(line).reduce((sum, character) => sum + estimateCharWidth(character), 0) * layout.fontSize))
+    expect(layout.box.width).toBeCloseTo(widest, 6)
+    expect(layout.box.height).toBeCloseTo(layout.lines.length * layout.fontSize * MESSAGE_LINE_HEIGHT, 6)
+    expect(layout.box.x).toBeGreaterThanOrEqual(MESSAGE_EDGE_MARGIN - 0.5)
+    expect(layout.box.y).toBeGreaterThanOrEqual(MESSAGE_EDGE_MARGIN - 0.5)
+    expect(layout.box.x + layout.box.width).toBeLessThanOrEqual(CARD_WIDTH - MESSAGE_EDGE_MARGIN + 0.5)
+    expect(layout.box.y + layout.box.height).toBeLessThanOrEqual(CARD_HEIGHT - MESSAGE_EDGE_MARGIN + 0.5)
+    return layout
+  }
+
+  it('draws an unmoved message exactly where the message area put it before', () => {
+    for (const text of ['Hi', 'Dear Grandma, my Music Tree grew a new leaf today and two friends came to visit us!', '音'.repeat(80)]) {
+      const layout = insideCard(apply({ type: 'message', message: text }))
+      const wrapped = wrapMessage(text)
+      const lineHeight = wrapped.fontSize * MESSAGE_LINE_HEIGHT
+      expect(layout.x).toBe(CARD_WIDTH / 2)
+      expect(layout.firstBaseline).toBeCloseTo(MESSAGE_AREA.y + (MESSAGE_AREA.height - wrapped.lines.length * lineHeight) / 2 + wrapped.fontSize * 0.95, 6)
+    }
+  })
+
+  it('moves and nudges anywhere on the card, keeping the whole message inside', () => {
+    const short = apply({ type: 'message', message: 'Hello!' })
+    expect(designReducer(short, { type: 'messageMove', x: 300, y: 400 }).messagePosition).toEqual({ x: 300, y: 400 })
+    for (const [x, y] of [[-500, -500], [5000, 9000], [0, CARD_HEIGHT], [Number.NaN, Number.NEGATIVE_INFINITY]]) insideCard(designReducer(short, { type: 'messageMove', x, y }))
+    const nudged = designReducer(short, { type: 'messageNudge', dx: 20, dy: -60 })
+    expect(nudged.messagePosition).toEqual({ x: DEFAULT_MESSAGE_POSITION.x + 20, y: DEFAULT_MESSAGE_POSITION.y - 60 })
+    let edge = short
+    for (let step = 0; step < 100; step += 1) edge = designReducer(edge, { type: 'messageNudge', dx: 60, dy: 60 })
+    insideCard(edge)
+    expect(designReducer(edge, { type: 'messageNudge', dx: 60, dy: 60 })).toBe(edge)
+  })
+
+  it('re-clamps after the text grows, wraps to more lines or switches to CJK', () => {
+    let design = apply({ type: 'message', message: 'Hi' }, { type: 'messageMove', x: CARD_WIDTH, y: CARD_HEIGHT })
+    insideCard(design)
+    for (const text of ['Hi there, Grandma', 'W'.repeat(80), 'Dear Grandma, my Music Tree grew a new leaf today and two friends came to visit us!', '音乐树'.repeat(30), '🎻'.repeat(80)]) {
+      design = designReducer(design, { type: 'message', message: text })
+      const layout = insideCard(design)
+      expect(layout.lines.length).toBeLessThanOrEqual(MESSAGE_MAX_LINES)
+    }
+    // Back to short text: the clamped position stays valid and near the corner.
+    design = designReducer(design, { type: 'message', message: 'Hi' })
+    insideCard(design)
+    expect(design.messagePosition).toEqual(clampMessagePosition('Hi', design.messagePosition))
+  })
+
+  it('a message that is cleared starts again in the message area; moving needs a message', () => {
+    const moved = apply({ type: 'message', message: 'Hello' }, { type: 'messageMove', x: 200, y: 300 })
+    const cleared = designReducer(moved, { type: 'message', message: '   ' })
+    expect(cleared.messagePosition).toEqual(DEFAULT_MESSAGE_POSITION)
+    expect(designReducer(cleared, { type: 'messageMove', x: 10, y: 10 })).toBe(cleared)
+    expect(designReducer(cleared, { type: 'messageNudge', dx: 20, dy: 0 })).toBe(cleared)
+    expect(designReducer(cleared, { type: 'message', message: 'Again' }).messagePosition).toEqual(DEFAULT_MESSAGE_POSITION)
+    expect(messageLayout(INITIAL_DESIGN).lines).toEqual([])
   })
 })
 
