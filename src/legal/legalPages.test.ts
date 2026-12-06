@@ -55,7 +55,9 @@ describe('static legal pages', () => {
   it.each(PAGE_NAMES)('%s offers home and cross-legal navigation', (name) => {
     const hrefs = attributeValues(page(name), 'href')
     expect(hrefs).toContain('../')
-    expect(hrefs).toContain(name === 'impressum' ? '../datenschutz/' : '../impressum/')
+    expect(hrefs).toContain(name === 'impressum' ? '../datenschutz/index.html' : '../impressum/index.html')
+    expect(hrefs).not.toContain('../impressum/')
+    expect(hrefs).not.toContain('../datenschutz/')
   })
 
   it.each(PAGE_NAMES)('%s keeps the exact owner-confirmed address and mailto contact', (name) => {

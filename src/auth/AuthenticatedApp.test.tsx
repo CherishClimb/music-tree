@@ -78,7 +78,7 @@ describe('legal footer in every gate state (mocked Auth only)', () => {
     await screen.findByRole('heading', WELCOME_HEADING)
     expectFooterLast(container)
     // Built from BASE_URL ('/' under Vitest, './' in the Vite build; see dist checks).
-    expect(legalHrefs()).toEqual([`${import.meta.env.BASE_URL}impressum/`, `${import.meta.env.BASE_URL}datenschutz/`])
+    expect(legalHrefs()).toEqual([`${import.meta.env.BASE_URL}impressum/index.html`, `${import.meta.env.BASE_URL}datenschutz/index.html`])
     // Everything before the footer is the unchanged gate output.
     const gateMarkup = [...container.children].slice(0, -1).map((element) => element.outerHTML).join('')
     cleanup()

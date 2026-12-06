@@ -19,7 +19,7 @@ describe('LegalLinks', () => {
       'Datenschutz (öffnet in einem neuen Tab)',
     ])
     const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([`${base}impressum/`, `${base}datenschutz/`])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`${base}impressum/index.html`, `${base}datenschutz/index.html`])
     for (const link of links) {
       expect(link.tagName).toBe('A')
       expect(link.getAttribute('target')).toBe('_blank')
@@ -30,10 +30,10 @@ describe('LegalLinks', () => {
   })
 
   it.each([
-    ['./', ['./impressum/', './datenschutz/']],
-    ['/', ['/impressum/', '/datenschutz/']],
-    ['/music-tree/', ['/music-tree/impressum/', '/music-tree/datenschutz/']],
-    ['/music-tree', ['/music-tree/impressum/', '/music-tree/datenschutz/']],
+    ['./', ['./impressum/index.html', './datenschutz/index.html']],
+    ['/', ['/impressum/index.html', '/datenschutz/index.html']],
+    ['/music-tree/', ['/music-tree/impressum/index.html', '/music-tree/datenschutz/index.html']],
+    ['/music-tree', ['/music-tree/impressum/index.html', '/music-tree/datenschutz/index.html']],
   ])('keeps the base %s for root and repository-subpath hosting', (baseUrl, expected) => {
     render(<LegalLinks baseUrl={baseUrl} />)
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(expected)

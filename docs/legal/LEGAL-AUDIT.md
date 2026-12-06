@@ -2,7 +2,7 @@
 
 > **Status: local draft. Not accepted and not approved for publication.**
 > Final legal-content approval and release approval are separate gates. The
-> pages are visibly marked as drafts. Only the focused release gate in section 7 governs current blockers.
+> pages are visibly marked as drafts. Section 7 and its dated updates below govern current blockers; the confirmed contact-form decision below supersedes the older email-only hold.
 > A passing build does not make them deployable. `noindex` is not a
 > publication or security barrier.
 
@@ -209,3 +209,51 @@ These subsequent direct PO decisions supersede the earlier undecided eligibility
 **Scope and evidence:** only privacy/documentation changes; no new feature, dependency, auth/storage rule, schema or app logic. Reused the existing data adapter/isolation sources; checked the new temporary Postcard Studio for persistence paths (none). Other legal/publication questions are unchanged. Existing task acceptance/review records and active E1.1 development are not rewritten. New copy/procedure checks are self-checks, not an additional independent review cycle. No deployment, push or commit.
 
 **Focused validation (5 December):** existing static legal suite passed **22/22** in two files; **11 deletion-policy/procedure checks** plus local-link resolution and whitespace checks passed. The app-home link resolves to the Vite application entry (not a public/index.html source file). No application logic changed, so the earlier full-suite result is not rerun or relabelled as current. No destructive operation or live email was tested.
+
+## Confirmed contact decisions and remaining checks — 2026-12-05
+
+This update supersedes earlier unknown-identifier and email-only-pending-opinion statements. It records direct PO decisions, not a provider contract, implementation acceptance or publication approval.
+
+- **Identifiers:** neither a VAT ID nor a Wirtschafts-Identifikationsnummer has been assigned. Omit both; do not request or publish the operator's personal tax ID or ordinary tax number.
+- **Mailbox:** the PO tested receipt at contact@curigrove.com successfully. Incoming routing remains Porkbun to Gmail; replies will be sent from the operator's Gmail account. The reply provider is decided. Successful outbound reply/delivery has not yet been confirmed, and no contact-address From alias is claimed.
+- **Additional contact channel:** one shared contact form for Curigrove and Music Tree is approved in principle. Do not publish the private phone number. The concrete lightweight provider/integration proposal is [SHARED-CONTACT-FORM-PROPOSAL.md](SHARED-CONTACT-FORM-PROPOSAL.md). Provider selection, contract acceptance, configuration, implementation and end-to-end delivery remain pending; do not claim a working form in public copy yet. The obsolete decision to retain email only is superseded, not reopened.
+- **Publication:** remains subject to final explicit owner approval. Parent-managed accounts, open registration, Journal scope, address permission, retention and manual account deletion remain confirmed; do not ask for those decisions again. Curigrove's expected pre-publication 404 is not a blocker.
+
+Focused source/privacy continuation: `cloudMusicTreeRepository.ts` still uses only music_trees and music_tree_states, with owner filtering and explicit inserts/versioned updates, and no client DELETE method. These client checks do not prove live RLS/grants. `LoginScreen.tsx` still uses existing Supabase sign-up/sign-in and contains no parent-managed account notice in the form; the final public information needs to accurately convey the already approved eligibility without claiming technical parent/age verification. No consent or identity feature is invented. E1.2 is in progress with another developer; its work is preserved and its intended local PNG saving does not authorize cloud memories.
+
+Remaining work is bounded: (1) implement and verify the approved shared channel after concrete proposal approval, including real receiving/reply handling and provider quotas; (2) complete Music Tree lawful-basis/child-information and verified provider disclosures in the privacy text; (3) finish live SMTP/signup delivery and remaining applicable RLS/grants checks; (4) finish/review/accept local-only E1.2 before the requested release; then request final publication approval. Reuse completed review, region, cascade, backup, mailbox-role and retention evidence. The previous browser attempt was stopped by URL-verification safeguards, so live SMTP and remaining policy checks are still unverified, not failed tests or established backend defects. No secrets, real child records, table contents, Auth user list or account deletion were accessed. No repeated broad audit, new feature, provider launch or deployment occurred in this continuation.
+
+Further read-only continuation on 5 December: the in-app browser can reach the expected Supabase project URL but redirects to Supabase sign-in; an authenticated owner session is needed to finish the settings-only checks. Loading placeholder dashboard status/counts before that redirect is not project health or access-policy evidence. No credentials were entered. Public official Supabase documentation was checked: the DPA forms part of the service agreement; regional database/Auth storage does not make all account/support/operational processing EU-only; default Auth SMTP is restricted to project-team recipient addresses, so the actual selected SMTP configuration must be checked before declaring public registration operational. These are provider claims, not observations of this project's configured sender, grants or log retention. Sources: https://supabase.com/legal/customer-resources/data-processing-addendum ; https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq ; https://supabase.com/docs/guides/auth/auth-smtp . No new policy or definite retention period is inferred from generic documentation.
+
+## Live settings continuation — 2026-12-06
+
+The PO returned control after signing in. The authenticated Music Tree project was found in the existing Chrome tab (the in-app tab remained signed out). Project reference: elvfdppwiuhsdzoejwcb, main/production. Read-only settings inspection resumed successfully. No password, SMTP credential, API key, Auth-user list or application row contents were inspected. Table metadata displayed aggregate size/estimated row-count information, not user records. Policy previews were closed without saving; final Data API Save/Cancel controls were disabled, indicating no pending configuration edits. No SQL, account creation, test email, grant change or deletion was executed.
+
+### Verified authentication configuration and concrete release blocker
+
+- Email authentication is enabled. The visible Allow new users to sign up and Confirm email switches are both on. Manual linking and anonymous sign-ins are off. These observations confirm configuration, not an actual new-user round trip.
+- Authentication / Emails / SMTP Settings: Enable custom SMTP is off. No SMTP credential fields were opened or filled. Authentication / Auth Hooks shows the create/add-hook empty state with no configured hooks listed, so no alternative Send Email hook was observed.
+- The project is therefore using Supabase's restricted default Auth email path. Current official SMTP documentation states that, without custom SMTP, Auth emails are refused for recipients outside the project's team and the default sender is not intended for production. This is a concrete blocker for the approved open-registration release; family/team-only success does not establish public delivery. Do not solve it by turning off email confirmation or changing the approved parent/open-registration policy.
+- Minimum correction to propose separately: configure an appropriate production Auth SMTP sender (or an explicitly approved equivalent), verify its sender/domain and privacy recipient/retention facts, then perform an authorized synthetic non-team sign-up/confirmation/recovery delivery check. No provider, contract, subscription, DNS change or SMTP configuration is authorized or performed by this inspection. The confirmed Gmail support-reply path is separate from application authentication email.
+
+### Verified remaining INSERT/DELETE policy definitions
+
+Both application tables have RLS enabled and authenticated CRUD policies listed. The following four previously outstanding definitions were directly read in policy previews:
+
+| Table / command | Role | Observed ownership condition |
+| --- | --- | --- |
+| music_trees INSERT | authenticated | WITH CHECK: `(SELECT auth.uid()) = owner_user_id` |
+| music_trees DELETE | authenticated | USING: `(SELECT auth.uid()) = owner_user_id` |
+| music_tree_states INSERT | authenticated | WITH CHECK: an existing music_trees row whose id equals music_tree_states.music_tree_id and whose owner_user_id equals `(SELECT auth.uid())` |
+| music_tree_states DELETE | authenticated | USING: the same parent-tree ownership EXISTS condition |
+
+No defect was identified in these four ownership predicates. This closes their missing-definition evidence, not the entire authorization verification. Reuse earlier sampled SELECT and state-UPDATE observations accurately; the tree-UPDATE predicate, complete effective grants/schema privileges and synthetic cross-account API behavior were not newly verified here. No row or user account was used to test a policy.
+
+### Data API status clarified; effective grants remain a bounded evidence gap
+
+- Integrations / Data API / Overview: the global Enable Data API switch is on. The API is not globally disabled.
+- Settings reports 2 of 2 schemas exposed and 0 of 2 tables exposed. The selector lists public.music_tree_states and public.music_trees with warning indicators. The Policies view labels both API DISABLED and explicitly explains custom Data API permissions/access restrictions for some roles or operations. Automatically expose new tables is on; extra search path displays public and extensions.
+- These displays must not be collapsed into a claim that no authenticated access exists, that anonymous access is allowed, or that a data leak/cloud outage is established. Custom or partial grants need a precise effective-role/operation check. Do not click table-exposure options, enable broader roles, disable RLS or save configuration merely to remove the warning. No such change was made.
+- Remaining technical evidence is now precise: effective schema/table privileges for the app's required authenticated operations, and a synthetic authorized account/isolation round trip. The older unhealthy overview badge was not rechecked and is not independently classified as an additional defect. Existing deletion cascades/Free backup findings are reused, not repeated.
+
+Sources checked: https://supabase.com/docs/guides/auth/auth-smtp and https://supabase.com/docs/guides/api/securing-your-api (grants control role/operation access; RLS controls rows). Live values above are independently observed; provider restrictions are attributed to documentation. No broad test suite or new review cycle was run for this documentation-only continuation. Application source under active E1.2 development was preserved. Music Tree remains No-Go for the requested new release pending production Auth email, remaining bounded grants/operation evidence, final privacy/contact work, E1.2 acceptance and explicit owner publication approval. Curigrove does not inherit Music Tree's Auth/DB blockers.
