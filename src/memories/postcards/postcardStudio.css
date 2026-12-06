@@ -21,7 +21,9 @@
   border: 0;
   padding: 16px;
   display: grid;
-  place-items: center;
+  /* Top-anchored: when the controls grow or shrink (a Remove button, a help
+     line), the card does not move under a finger or pointer mid-drag. */
+  place-items: start center;
   background: rgba(25, 45, 72, 0.6);
 }
 
@@ -135,17 +137,30 @@
   -webkit-user-select: none;
 }
 
-.postcard-card-svg[data-has-decorations] {
+.postcard-card-svg[data-movable] {
   touch-action: none;
 }
 
-.postcard-decoration {
+/* Decorations and the message on the card. Selection is a soft glow drawn in
+   the editor's SVG; keyboard focus adds a solid two-tone ring. Both exist only
+   in the editor, never in the preview or the saved PNG. */
+.postcard-movable {
   cursor: grab;
   outline: none;
 }
 
-.postcard-decoration:active {
+.postcard-movable:active {
   cursor: grabbing;
+}
+
+.postcard-focus-ring {
+  display: none;
+}
+
+/* Shown only while the last input was the keyboard (set on the dialog by the
+   studio), so dragging or tapping shows just the soft selection glow. */
+.postcard-studio[data-input="keyboard"] .postcard-movable:focus .postcard-focus-ring {
+  display: inline;
 }
 
 .postcard-controls {
@@ -216,16 +231,20 @@
   border-radius: 6px;
 }
 
+/* Icon-only palette: the name is the button's accessible name and tooltip. */
 .postcard-studio .postcard-add-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px 6px 6px;
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  min-width: 48px;
+  height: 52px;
+  min-height: 48px;
+  padding: 4px;
 }
 
 .postcard-decoration-icon {
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
 }
 
 .postcard-help,

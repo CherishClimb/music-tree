@@ -9,6 +9,12 @@ Task `MUSIC-TREE-MT-E1-1-IMPL-001` (risk: high), built on the accepted
 [MT-E1.2 plan](planning/MT-E1-2-PROPOSAL.md), plan approved by the PO
 2026-12-05) is **implemented, not accepted**: independent WORK review and PO
 acceptance are pending.
+**Creative editing polish** (task `MUSIC-TREE-POSTCARD-POLISH-IMPL-001`,
+risk: medium, [approved scope](planning/POSTCARD-POLISH-SCOPE.md)) is
+**implemented, not accepted**: focused independent implementation review and
+PO acceptance are pending. It adds three illustrated sceneries, five
+decorations, an icon-only decoration palette, a soft selection glow instead of
+the dotted ring, and a movable message.
 
 Three different things, kept apart:
 
@@ -25,14 +31,24 @@ Three different things, kept apart:
    picture of the actual tree through E0 (`useTreeMemoryCapture`): stage,
    remaining leaves (adaptive final canopies included), flowers, completed-piece
    fruits, reward fruits with their status, visiting friends and avatar.
-2. Choose one of three sceneries: **Frosty morning** (default), **Starry
-   night**, **Cozy cabin**. Each paints only the card around the photo.
-3. Add up to **8** stickers from a fixed set (star, music note, two notes,
-   ribbon). Each lands on a free spot on the photo corners or the card margin.
-   Move one by dragging, by selecting it and tapping a spot, or with the arrow
-   keys (Shift: larger steps). Remove it with Delete/Backspace or the
-   **Remove** button.
-4. Type an optional message (at most 80 characters).
+2. Choose one of six sceneries: **Frosty morning** (default), **Starry
+   night**, **Cozy cabin**, and the illustrated **Christmas Glow**, **Ice
+   Palace** and **Enchanted Flower Garden**. Each paints only the card around
+   the photo.
+3. Add up to **8** stickers from nine kinds (star, music note, two notes,
+   ribbon, snowflake, heart, smiley face, diamond, flower). The palette shows
+   icons only; each button's name ("Add Heart") is its accessible name and
+   tooltip. Each sticker lands on a free spot on the photo corners or the card
+   margin. Move one by dragging, by selecting it and tapping a spot, or with
+   the arrow keys (Shift: larger steps). Remove it with Delete/Backspace or
+   the **Remove** button.
+4. Type an optional message (at most 80 characters). It starts in the message
+   area below the photo and can be moved anywhere on the card: drag it, select
+   it and tap a spot, or focus it ("Message on the card: …") and use the arrow
+   keys (Shift: larger steps). The whole wrapped message always stays inside
+   the card, also after the text gets longer, wraps to more lines or changes
+   script. Clearing the text forgets the place (the next message starts in
+   the message area again); **Start over** resets everything.
 5. **Preview card** composes the finished card image; **Back to editing**
    returns to the same design. **Start over** clears the design after a
    confirmation. **Close** (or Escape) asks first when the design has changes.
@@ -108,9 +124,10 @@ session, and the developer preview.
 | --- | --- |
 | Card | One portrait layout, 1000 × 1400 units; the composed PNG is 1000 × 1400 px with rounded (transparent) corners. |
 | Photo | The E0 PNG (800 × 920, opaque) at (100, 120), unscaled and unaltered; only a clip to rounded corners and a thin frame line. |
-| Scenery | Background gradient, faint snow dots, photo mat and (cabin) frame lines. Leaves, branches, avatar and friends are never recoloured. |
-| Message | Plain SVG text nodes (React escaping; never HTML). Control and bidi-override characters become spaces; whitespace collapses. Deterministic wrapping (conservative per-glyph estimate) into at most 3 lines, font size 46 → 22. |
-| Stickers | 84 units, flat colours with a white outline and soft shadow; clamped so the whole sticker stays on the card. No leaf, fruit or creature shapes. |
+| Scenery | Background gradient, faint snow dots, photo mat and (cabin) frame lines. The three illustrated sceneries (`postcardScenes.tsx`) add original, deterministic SVG art in the same layer, clipped to the card and drawn **under** the photo mat, so it only shows around the photo: *Christmas Glow* (strings of warm lights with glow, holly, bows, bokeh, presents in snow), *Ice Palace* (blurred aurora ribbons, icicles, crystal towers with glowing windows, ice crystals, sparkles), *Enchanted Flower Garden* (blossoming vines along the top and sides, tulips/daisies/bellflowers, grass, butterflies, fireflies). Leaves, branches, avatar and friends are never recoloured or redrawn. |
+| Message | Plain SVG text nodes (React escaping; never HTML). Control and bidi-override characters become spaces; whitespace collapses. Deterministic wrapping (conservative per-glyph estimate) into at most 3 lines, font size 46 → 22, always at the 820-unit wrap width. Its centre (`messagePosition`, card units, design state only) is clamped by `messageLayout` so the estimated block (widest line × all lines) keeps a 28-unit margin to the card edge; the unmoved default is exactly the previous message-area placement. A soft outline in the treatment's colour keeps it readable over the photo or scenery. |
+| Stickers | 84 units, flat colours with a white outline and soft shadow; clamped so the whole sticker stays on the card. All nine are SVG paths (no emoji or fonts). No leaf, fruit or creature shapes. Stickers are drawn above the message. |
+| Editor-only marks | Selected sticker or message: a soft radial glow. Keyboard focus: a solid white-and-blue ring, shown only while the last input was the keyboard (`data-input` on the dialog). Transparent hit areas. None of these exist in the composed markup, so the preview and PNG never contain them. There is no dotted ring. |
 | Footer | A small fixed "MUSIC TREE" line. No name or date is inserted. |
 
 The editor and the composed image use the **same** `PostcardCard` SVG. For the
@@ -142,8 +159,12 @@ photo; every paint reference is local) and rasterizes it once with E0's
   preview keeps the design and offers Try again and Back to editing.
 - **Accessibility.** Modal dialog with focus on its heading, Escape and Tab
   kept inside, focus returned to the entry after Close. Scenery is a radio
-  group; stickers are focusable buttons with names such as "Star 2"; add and
-  remove are announced politely. No action needs dragging.
+  group with visible names; the decoration palette is icon-only with
+  localized accessible names and tooltips (52 px buttons). Stickers and the
+  message on the card are focusable buttons with names such as "Star 2" and
+  "Message on the card: …"; add and remove are announced politely. No action
+  needs dragging. The dialog is anchored to the top so the card never moves
+  under a pointer when the controls change height.
 
 ## Verification
 
@@ -151,10 +172,10 @@ Synthetic data only.
 
 | File | Covers |
 | --- | --- |
-| `postcardDesign.test.ts` (13) | Treatments, decoration limit/slots/IDs, move/nudge clamping, remove, reset, message limit (code points, emoji, CJK), unsafe characters, markup kept literal, wrapping bounds for widest glyphs/CJK/emoji, determinism. |
-| `composePostcard.test.tsx` (10) | Photo placed once unscaled, three distinct treatments in their own layer, layer order, escaped message, no names, stickers without interactive markup, self-contained markup, rejected non-PNG photos, rasterization once at 1000 × 1400, failures and cancellation without partial results, URL revocation. |
+| `postcardDesign.test.ts` (17) | Six treatments, nine decoration kinds with the eight-item cap, unmoved message placement identical to the previous layout, message move/nudge clamping, re-clamping after longer/wrapped/CJK/emoji text, clearing and reset of the message place, decoration limit/slots/IDs, move/nudge clamping, remove, reset, message limit (code points, emoji, CJK), unsafe characters, markup kept literal, wrapping bounds for widest glyphs/CJK/emoji, determinism. |
+| `composePostcard.test.tsx` (12) | Photo placed once unscaled, six distinct treatments in their own layer, the three illustrated scenes (many shapes, distinct, clipped, no image/text) and the original three without scene art, all nine stickers as SVG shapes without text/image, no editor-only or dotted marks, message drawn at its chosen place, layer order, escaped message, no names, stickers without interactive markup, self-contained markup, rejected non-PNG photos, rasterization once at 1000 × 1400, failures and cancellation without partial results, URL revocation. |
 | `postcardExport.test.ts` (11, E1.2) | Neutral dated file name; File wraps the PNG bytes unchanged as `image/png`; empty/non-PNG refused; route matrix (iPhone, iPadOS desktop mode, `canShare` false/missing/throwing, Android, desktop, Mac without touch); download link URL/name, clicked once while attached, removed even when the click throws; system menu called synchronously with exactly one file; `AbortError` = cancelled; other failures rejected. |
-| `PostcardStudio.test.tsx` (28) | Entry eligibility (9 ineligible contexts), single capture and zero writes, capturing status, fixed source after a live practice change through edit/preview/retry with zero repository reads, capture failure/retry, treatments, add-to-limit, keyboard move/delete with focus, drag and tap-to-place, Remove button, message bounds and plain text, Start over confirmation, preview round trip, no save action in the editor and no share/export/album action anywhere, preview failure/retry, late composition discarded, close with/without confirmation and Escape, Tab containment, ineligible context closes and never reopens, unmount during capture/composition. E1.2: desktop download of the composed Blob (real PNG signature bytes, preview URL, no new URL, no recapture/recomposition, no writes, focus kept); double-click guard; blocked download keeps the design and retries; iPhone Save to Photos with the composed bytes, inactive buttons while open, never "saved to Photos"; cancelled and failed menu with retry; iPhone without file sharing and Android fall back to Download PNG; menu results after Back to editing, a new preview or unmount dropped; context loss while the menu is open. |
+| `PostcardStudio.test.tsx` (34) | Polish: six sceneries; nine icon-only palette buttons with names, tooltips and no visible words while essential labels stay; adding/removing the new kinds; selection glow without dotted rings and a solid keyboard ring that follows input modality; message drag (keeps grab offset), tap-to-place, arrow keys; whole message inside the card after long/CJK/German edits; clearing and Start over; preview markup and Back keep the exact scene, sticker and message positions with no editor-only marks. Earlier: entry eligibility (9 ineligible contexts), single capture and zero writes, capturing status, fixed source after a live practice change through edit/preview/retry with zero repository reads, capture failure/retry, treatments, add-to-limit, keyboard move/delete with focus, drag and tap-to-place, Remove button, message bounds and plain text, Start over confirmation, preview round trip, no save action in the editor and no share/export/album action anywhere, preview failure/retry, late composition discarded, close with/without confirmation and Escape, Tab containment, ineligible context closes and never reopens, unmount during capture/composition. E1.2: desktop download of the composed Blob (real PNG signature bytes, preview URL, no new URL, no recapture/recomposition, no writes, focus kept); double-click guard; blocked download keeps the design and retries; iPhone Save to Photos with the composed bytes, inactive buttons while open, never "saved to Photos"; cancelled and failed menu with retry; iPhone without file sharing and Android fall back to Download PNG; menu results after Back to editing, a new preview or unmount dropped; context loss while the menu is open. |
 | `postcardEntry.integration.test.tsx` (11) | Real `AuthenticatedApp` chains and the real App with populated A, B, guest and legacy scopes: entry only in the child view; full studio sessions **including a Download PNG** with byte-identical scopes, practice payloads and backups, zero storage/cloud writes and no names in markup (with an idle control); DEV preview hides the entry; safe hold; logout, A → B switch, guest pause and guest → sign-in each close the studio and discard late results; E1.2: A → B switch and logout while the iPhone system menu is open deliver nothing and write nothing; Home with the studio open and after closing. |
 
 **Real browser (PO-authorized 2026-12-04).** The harness in
@@ -188,6 +209,26 @@ phone user agent, platform and touch, **not a phone**; in the iPhone cases the
 system menu is a recording stub, which received exactly one `image/png` file
 with the preview's bytes.
 
+**Real browser, creative editing polish (2026-12-06).** The harness in
+`.ai/workflow/tasks/MUSIC-TREE-POSTCARD-POLISH-IMPL-001/evidence/harness/browser/`
+uses the same isolation (temporary 127.0.0.1 Vite server without project
+config or `.env`, fresh throwaway headless Chrome profile and download
+folder, synthetic data) and moves the message with **real DevTools mouse,
+touch and keyboard input**. Results in `evidence/browser/browser-report.json`:
+six cases (Christmas Glow, Ice Palace and Flower Garden at 1280 px; Flower
+Garden in Chinese with an 80-character CJK message on iPhone emulation, Ice
+Palace in German and the unchanged Frosty morning on Android emulation at
+390 px). Every composed image was a 1000 × 1400 PNG; mouse drag, touch drag
+and touch tap landed exactly on target, keyboard moves clamped a three-line
+message at the top edge, and a drag into the corner clamped inside; the card
+did not move during a drag; the real rendered text box (`getBBox`) was inside
+the card and narrower than the estimate in every case; no dotted mark outside
+the scenery, the focus ring appeared only after keyboard input; palette
+buttons 52 × 52 px with no visible words and no horizontal overflow at 390 px;
+Back to editing kept every position; downloads (desktop and Android) were
+byte-identical to the composed preview; every URL revoked, no console errors.
+Screenshots and the composed PNGs are in `evidence/browser/`.
+
 ## Known limits
 
 - System fonts differ by device. Wrapping is conservative, so text can wrap
@@ -204,5 +245,11 @@ with the preview's bytes.
   PNG (Files app) and long-press. Whether an Android gallery shows the
   Downloads folder depends on the maker; the Files app always has it. In-app
   browsers (for example inside messaging apps) may block downloads.
+- The message may be placed over the photo, the footer or scenery art, and
+  stickers are drawn above it; this is the child's choice, not clipped.
+  Chinese wrapping breaks between any characters, so a line can start with
+  punctuation (unchanged from E1.1).
+- Touch dragging was checked in desktop-Chrome emulation only, not on a real
+  phone or tablet. The new German and Chinese names are provisional.
 - A saved picture is outside Music Tree: it is not synchronized, not listed in
   the app and cannot be deleted by Music Tree (including on account deletion).

@@ -13,7 +13,7 @@ import { TreeSnapshotCancelledError } from '../snapshotImage'
 import { useTreeMemoryCapture, type TreeMemoryCapture } from '../treeMemoryCapture'
 import { assertSnapshotContextEligible, describeTreeSnapshot, type TreeSnapshotContext } from '../treeSnapshot'
 import { composePostcardPng } from './composePostcard'
-import { DecorationIcon, PostcardCard } from './PostcardCard'
+import { DecorationIcon, MESSAGE_SELECTION, PostcardCard } from './PostcardCard'
 import { browserSavePlatform, detectSaveRoutes, downloadPostcard, openSystemSaveMenu, postcardFile, postcardFileName, type SaveRoutes } from './postcardExport'
 import {
   CARD_HEIGHT, CARD_WIDTH, DECORATION_KINDS, designReducer, displayMessage, INITIAL_DESIGN, isDesignChanged, MAX_DECORATIONS,
@@ -71,11 +71,14 @@ export const DOWNLOAD_GUARD_MS = 1500
 
 const decorationName = (t: Messages, kind: DecorationKind) => ({
   star: t.postcardDecorationStar, note: t.postcardDecorationNote, notes: t.postcardDecorationNotes, ribbon: t.postcardDecorationRibbon,
+  snowflake: t.postcardDecorationSnowflake, heart: t.postcardDecorationHeart, smiley: t.postcardDecorationSmiley,
+  diamond: t.postcardDecorationDiamond, flower: t.postcardDecorationFlower,
 })[kind]
 // Language-neutral formats, so they are not locale messages.
 const decorationLabel = (t: Messages, kind: DecorationKind, index: number) => `${decorationName(t, kind)} ${index + 1}`
 const treatmentName = (t: Messages, treatment: TreatmentId) => ({
   frost: t.postcardTreatmentFrost, night: t.postcardTreatmentNight, cabin: t.postcardTreatmentCabin,
+  christmas: t.postcardTreatmentChristmas, ice: t.postcardTreatmentIce, garden: t.postcardTreatmentGarden,
 })[treatment]
 
 const saveMessage = (t: Messages, save: SaveState, routes: SaveRoutes) => {
@@ -116,7 +119,8 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   const saveToken = useRef(0)
   const guardTimer = useRef<number | undefined>(undefined)
   const platform = useMemo(() => (environment.savePlatform ?? browserSavePlatform)(), [environment])
-  const drag = useRef<{ id: string; pointerId: number } | null>(null)
+  /** The dragged decoration, or the message with the grab point's offset from its centre. */
+  const drag = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const focusAfterRender = useRef<string | null>(null)
 
   // One capture per opening (and per deliberate retry). The E0 hook cancels it
@@ -174,7 +178,12 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     else dialog.setAttribute('open', '')
     document.body.style.overflow = 'hidden'
     headingRef.current?.focus()
+    // Input modality for the card's focus ring (CSS): keyboard until a pointer is used.
+    dialog.dataset.input = 'keyboard'
+    const onPointerDown = () => { dialog.dataset.input = 'pointer' }
+    dialog.addEventListener('pointerdown', onPointerDown, true)
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      dialog.dataset.input = 'keyboard'
       if (event.key === 'Escape') {
         event.preventDefault()
         requestClose()
@@ -192,6 +201,7 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      dialog.removeEventListener('pointerdown', onPointerDown, true)
       if (typeof dialog.close === 'function' && dialog.open) dialog.close()
       else dialog.removeAttribute('open')
       document.body.style.overflow = previousOverflow
@@ -302,6 +312,11 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     setSelectedId(null)
     setAnnouncement('')
   }
+  const changeMessage = (value: string) => {
+    dispatch({ type: 'message', message: value })
+    // An emptied message leaves the card, so it cannot stay selected.
+    if (!displayMessage(value) && selectedId === MESSAGE_SELECTION) setSelectedId(null)
+  }
 
   const toCard = (clientX: number, clientY: number) => {
     const rect = svgRef.current?.getBoundingClientRect()
@@ -312,17 +327,22 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     svgRef,
     selectedId,
     labelFor: (decoration: { kind: DecorationKind }, index: number) => decorationLabel(t, decoration.kind, index),
+    messageLabel: `${t.postcardMessageOnCard}: ${displayMessage(design.message)}`,
     onCardPointerDown: (event: PointerEvent<SVGSVGElement>) => {
-      // Tap to place: the selected decoration moves to the tapped spot.
+      // Tap to place: the selected decoration or message moves to the tapped spot.
       if (!selectedId || drag.current) return
       const point = toCard(event.clientX, event.clientY)
-      if (point) dispatch({ type: 'move', id: selectedId, ...point })
+      if (!point) return
+      if (selectedId === MESSAGE_SELECTION) dispatch({ type: 'messageMove', ...point })
+      else dispatch({ type: 'move', id: selectedId, ...point })
     },
     onCardPointerMove: (event: PointerEvent<SVGSVGElement>) => {
       const current = drag.current
       if (!current || current.pointerId !== event.pointerId) return
       const point = toCard(event.clientX, event.clientY)
-      if (point) dispatch({ type: 'move', id: current.id, ...point })
+      if (!point) return
+      if (current.id === MESSAGE_SELECTION) dispatch({ type: 'messageMove', x: point.x + current.offsetX, y: point.y + current.offsetY })
+      else dispatch({ type: 'move', id: current.id, ...point })
     },
     onCardPointerEnd: (event: PointerEvent<SVGSVGElement>) => {
       if (drag.current?.pointerId !== event.pointerId) return
@@ -334,7 +354,7 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       event.preventDefault()
       setSelectedId(id)
       event.currentTarget.focus()
-      drag.current = { id, pointerId: event.pointerId }
+      drag.current = { id, pointerId: event.pointerId, offsetX: 0, offsetY: 0 }
       svgRef.current?.setPointerCapture?.(event.pointerId)
     },
     onDecorationKeyDown: (id: string, event: KeyboardEvent<SVGGElement>) => {
@@ -353,6 +373,30 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       }
     },
     onDecorationFocus: (id: string) => setSelectedId(id),
+    onMessagePointerDown: (event: PointerEvent<SVGGElement>) => {
+      event.stopPropagation()
+      event.preventDefault()
+      setSelectedId(MESSAGE_SELECTION)
+      event.currentTarget.focus()
+      // The message keeps its offset from the finger, so it does not jump.
+      const point = toCard(event.clientX, event.clientY)
+      drag.current = { id: MESSAGE_SELECTION, pointerId: event.pointerId,
+        offsetX: point ? design.messagePosition.x - point.x : 0, offsetY: point ? design.messagePosition.y - point.y : 0 }
+      svgRef.current?.setPointerCapture?.(event.pointerId)
+    },
+    onMessageKeyDown: (event: KeyboardEvent<SVGGElement>) => {
+      const step = event.shiftKey ? MOVE_STEP_LARGE : MOVE_STEP
+      const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+      if (moves[event.key]) {
+        event.preventDefault()
+        setSelectedId(MESSAGE_SELECTION)
+        dispatch({ type: 'messageNudge', dx: moves[event.key][0], dy: moves[event.key][1] })
+      } else if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        setSelectedId(MESSAGE_SELECTION)
+      }
+    },
+    onMessageFocus: () => setSelectedId(MESSAGE_SELECTION),
   }
 
   const selected = design.decorations.find((item) => item.id === selectedId) ?? null
@@ -408,9 +452,11 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
         <fieldset className="postcard-group">
           <legend>{t.postcardDecorations} <span className="postcard-count">{formatMessage(t.postcardDecorationsCount, { count: design.decorations.length, max: MAX_DECORATIONS })}</span></legend>
           <div className="postcard-add-buttons">
+            {/* Icons only; the name stays as the accessible name and the tooltip. */}
             {DECORATION_KINDS.map((kind) => <button key={kind} ref={(element) => { addButtonRefs.current[kind] = element }} type="button" className="postcard-add-button"
-              disabled={full} onClick={() => add(kind)} aria-label={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })}>
-              <DecorationIcon kind={kind} /><span aria-hidden="true">{decorationName(t, kind)}</span>
+              disabled={full} onClick={() => add(kind)} aria-label={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })}
+              title={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })} data-kind={kind}>
+              <DecorationIcon kind={kind} />
             </button>)}
           </div>
           {full && <p className="postcard-note">{formatMessage(t.postcardDecorationsFull, { max: MAX_DECORATIONS })}</p>}
@@ -422,8 +468,9 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
         <div className="postcard-group postcard-message">
           <label htmlFor={`${idBase}-message`}>{t.postcardMessage}</label>
           <input id={`${idBase}-message`} type="text" value={design.message} autoComplete="off" spellCheck
-            aria-describedby={`${idBase}-message-count`} onChange={(event) => dispatch({ type: 'message', message: event.target.value })} />
+            aria-describedby={`${idBase}-message-count`} onChange={(event) => changeMessage(event.target.value)} />
           <span id={`${idBase}-message-count`} className="postcard-count">{`${messageLength}/${MESSAGE_MAX_LENGTH}`}</span>
+          {shownMessage && <p className="postcard-help">{t.postcardMessageMoveHelp}</p>}
         </div>
         <div className="postcard-actions">
           <button ref={previewButtonRef} type="button" className="postcard-primary" onClick={startPreview}>{t.postcardPreview}</button>
