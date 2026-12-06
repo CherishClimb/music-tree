@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react'
 import { rasterizeWithCanvas, untilCancelled, type SnapshotImageEnvironment } from '../snapshotImage'
+import type { SavePlatform } from './postcardExport'
 
 /**
  * The browser services the studio uses. Production uses the defaults below;
  * tests provide doubles through PostcardEnvironmentContext (jsdom has no
- * layout, canvas or image decoding). Nothing here stores or sends anything.
+ * layout, canvas, image decoding or system menu). Nothing here stores or sends
+ * anything.
  */
 export type PostcardEnvironment = {
   /** Passed to the E0 capture unchanged (undefined in production: E0's own defaults). */
@@ -13,6 +15,8 @@ export type PostcardEnvironment = {
   readAsDataUrl: (blob: Blob, signal: AbortSignal | undefined) => Promise<string>
   /** E0's single canvas rasterization. */
   rasterize: SnapshotImageEnvironment['rasterize']
+  /** MT-E1.2: the browser facts for saving the finished card (browserSavePlatform() when absent). */
+  savePlatform?: () => SavePlatform
 }
 
 export function readBlobAsDataUrl(blob: Blob, signal: AbortSignal | undefined): Promise<string> {
