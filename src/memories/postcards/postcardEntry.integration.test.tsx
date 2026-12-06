@@ -17,6 +17,7 @@ import {
 } from '../../test/fixtures/populatedContexts'
 import { SNAPSHOT_LAYOUT_WIDTH, type TemporaryUrls } from '../snapshotImage'
 import { PostcardEnvironmentContext, readBlobAsDataUrl, type PostcardEnvironment } from './postcardEnvironment'
+import type { SavePlatform } from './postcardExport'
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), onAuthStateChange: vi.fn(), signOut: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn(), updateUser: vi.fn(), resetPasswordForEmail: vi.fn() }))
 const env = vi.hoisted(() => ({ base: null as unknown, cloud: null as unknown, flags: { safeHold: false, guestMode: true, tutorial: false } }))
@@ -49,6 +50,13 @@ let composeRaster: Mock
 let holdCapture: boolean
 let heldCaptures: (() => void)[]
 let environment: PostcardEnvironment
+let downloads: { href: string; download: string }[]
+let heldShares: (() => void)[]
+const iphonePlatform = (): SavePlatform => ({
+  userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  platform: 'iPhone', maxTouchPoints: 5, coarsePointer: true, canShare: () => true,
+  share: vi.fn(() => new Promise<void>((resolve) => { heldShares.push(resolve) })),
+})
 
 function setup() {
   base = createRecordingStorage()
@@ -95,14 +103,20 @@ const openStudio = async () => {
   fireEvent.click(entry())
   return await within(studio()).findByRole('group', { name: /^Your postcard/ })
 }
-/** Adds a decoration and message, previews, returns to editing and closes (confirmed). */
-const useStudio = async () => {
+const toFinishedCard = async () => {
   await openStudio()
   fireEvent.click(within(studio()).getByRole('button', { name: 'Add Star' }))
   fireEvent.change(within(studio()).getByRole('textbox', { name: 'Message (optional)' }), { target: { value: 'Hello from my tree' } })
   fireEvent.click(within(studio()).getByRole('radio', { name: 'Cozy cabin' }))
   fireEvent.click(within(studio()).getByRole('button', { name: 'Preview card' }))
-  await within(studio()).findByRole('img', { name: /^Your finished postcard/ })
+  return await within(studio()).findByRole('img', { name: /^Your finished postcard/ })
+}
+/** Adds a decoration and message, previews, downloads the PNG (MT-E1.2), returns to editing and closes (confirmed). */
+const useStudio = async () => {
+  const image = await toFinishedCard()
+  fireEvent.click(within(studio()).getByRole('button', { name: 'Download PNG' }))
+  expect(downloads).toEqual([{ href: image.getAttribute('src'), download: expect.stringMatching(/^music-tree-postcard-\d{4}-\d{2}-\d{2}\.png$/) }])
+  expect(document.querySelectorAll('a[download]')).toHaveLength(0)
   fireEvent.click(within(studio()).getByRole('button', { name: 'Back to editing' }))
   fireEvent.click(within(studio()).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
@@ -115,6 +129,8 @@ beforeEach(() => {
   env.flags.safeHold = false
   holdCapture = false
   heldCaptures = []
+  downloads = []
+  heldShares = []
   captureRaster = raster([137, 80, 78, 71, 1], () => holdCapture)
   composeRaster = raster([137, 80, 78, 71, 2], () => false)
   environment = { captureImage: { loadAsset: async () => ASSET, rasterize: captureRaster }, readAsDataUrl: readBlobAsDataUrl, rasterize: composeRaster }
@@ -128,6 +144,9 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => `blob:e1-${++serial}`)
   URL.revokeObjectURL = vi.fn()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push({ href: this.getAttribute('href') ?? '', download: this.download })
+  })
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     if (this.hasAttribute('data-snapshot-scene') || this.matches('svg.music-tree, [data-snapshot-layer="backdrop"]')) return DOMRect.fromRect({ x: 0, y: 0, width: SNAPSHOT_LAYOUT_WIDTH, height: SNAPSHOT_LAYOUT_WIDTH * 460 / 400 })
     return DOMRect.fromRect({ x: 10, y: 10, width: 80, height: 80 })
@@ -187,6 +206,43 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     await idle()
     expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
     expect(activity().cloud).toBe(before.cloud)
+    expect(document.body.style.overflow).toBe('')
+    urlsBalanced()
+  })
+
+  it('MT-E1.2: an A -> B switch or logout while the phone menu is open closes the studio; the late result reaches nothing', async () => {
+    setup()
+    const platform = iphonePlatform()
+    environment.savePlatform = () => platform
+    await signedIn(ACCOUNT_A)
+    await steadyApp()
+    await toChild()
+    await toFinishedCard()
+    fireEvent.click(within(studio()).getByRole('button', { name: 'Save to Photos' }))
+    expect(platform.share).toHaveBeenCalledTimes(1)
+    await emit('SIGNED_IN', sessionFor(ACCOUNT_B))
+    await steadyApp()
+    expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
+    // Baseline after B's own sign-in sync: the late menu result must add nothing.
+    const before = activity()
+    await act(async () => { heldShares[0]() })
+    await idle()
+    expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
+    expect(screen.queryByText(/The menu has closed/)).toBeNull()
+    expect(activity()).toEqual(before)
+    // B: a new card, then logout while B's menu is open.
+    await toChild()
+    await toFinishedCard()
+    fireEvent.click(within(studio()).getByRole('button', { name: 'Save to Photos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByRole('button', { name: /Grow my Music Tree|Continue my tree/ })
+    await act(async () => { heldShares[1]() })
+    await idle()
+    expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
+    expect(screen.queryByText(/The menu has closed/)).toBeNull()
+    expect(platform.share).toHaveBeenCalledTimes(2)
+    expect(downloads).toHaveLength(0)
+    expect(document.querySelectorAll('a[download]')).toHaveLength(0)
     expect(document.body.style.overflow).toBe('')
     urlsBalanced()
   })

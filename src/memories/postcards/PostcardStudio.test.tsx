@@ -12,7 +12,8 @@ import { SNAPSHOT_LAYOUT_WIDTH, type TemporaryUrls } from '../snapshotImage'
 import type { TreeSnapshotContext } from '../treeSnapshot'
 import { CARD_HEIGHT, CARD_WIDTH, DECORATION_SIZE, MAX_DECORATIONS } from './postcardDesign'
 import { PostcardEnvironmentContext, readBlobAsDataUrl, type PostcardEnvironment } from './postcardEnvironment'
-import { PostcardEntry } from './PostcardStudio'
+import type { SavePlatform } from './postcardExport'
+import { DOWNLOAD_GUARD_MS, PostcardEntry } from './PostcardStudio'
 
 configure({ asyncUtilTimeout: 5000 })
 vi.setConfig({ testTimeout: 30_000 })
@@ -129,7 +130,9 @@ describe('opening and the fixed source', () => {
     await openStudio()
     expect(captureRaster).toHaveBeenCalledTimes(1)
     expect(dialog().getAttribute('aria-modal')).toBe('true')
-    expect(within(dialog()).getByText(/This card is not saved\. It disappears when you close the studio/)).toBeTruthy()
+    expect(within(dialog()).getByText(/^Music Tree does not keep this card\. It disappears when you close the studio/)).toBeTruthy()
+    // The editor itself offers no save action (MT-E1.2: only the finished preview does).
+    expect(within(dialog()).queryByRole('button', { name: /download|save|share|export|album/i })).toBeNull()
     expect(document.activeElement).toBe(within(dialog()).getByRole('heading', { name: 'Postcard Studio' }))
     // The captured photo is shown as captured: stage, leaves, fruits, reward fruits and friends in the description.
     expect(card().getAttribute('aria-label')).toMatch(/^Your postcard: Music Tree stage 3, 50 leaves, 2 completed-piece fruits, 1 reward fruit, 2 visiting music friends/)
@@ -312,9 +315,11 @@ describe('preview', () => {
     const image = await within(dialog()).findByRole('img', { name: /^Your finished postcard\. Starry night\. “Warm wishes” Music Tree stage 3/ })
     const previewUrl = image.getAttribute('src')
     expect(previewUrl).toBe(created().at(-1))
-    // No download, share, save or export action exists.
+    // MT-E1.2: the finished card offers Download PNG on a desktop; still no
+    // share, export or album feature and no lingering link.
+    expect(within(dialog()).getByRole('button', { name: 'Download PNG' })).toBeTruthy()
+    expect(within(dialog()).queryByRole('button', { name: /share|export|album|photos/i })).toBeNull()
     expect(dialog().querySelectorAll('a, [download]')).toHaveLength(0)
-    expect(within(dialog()).queryByRole('button', { name: /download|share|save|export|album/i })).toBeNull()
     expect(revoked()).not.toContain(previewUrl)
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Back to editing' }))
     expect(revoked()).toContain(previewUrl)
@@ -353,6 +358,219 @@ describe('preview', () => {
   })
 })
 
+// ---- MT-E1.2: saving the finished card as a local picture ----
+
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+const ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36'
+type HeldShare = { data: ShareData; resolve: () => void; reject: (error: unknown) => void }
+let heldShares: HeldShare[]
+const iphonePlatform = (): SavePlatform => ({
+  userAgent: IPHONE_UA, platform: 'iPhone', maxTouchPoints: 5, coarsePointer: true,
+  canShare: vi.fn(() => true),
+  share: vi.fn((data: ShareData) => new Promise<void>((resolve, reject) => { heldShares.push({ data, resolve, reject }) })),
+})
+const androidPlatform = (): SavePlatform => ({
+  userAgent: ANDROID_UA, platform: 'Linux armv8l', maxTouchPoints: 5, coarsePointer: true,
+  canShare: vi.fn(() => true), share: vi.fn(async () => undefined),
+})
+type Click = { href: string; download: string; connected: boolean }
+let clicks: Click[]
+let failClick: number
+const button = (name: string) => within(dialog()).getByRole('button', { name })
+const saveStatus = () => dialog().querySelector('.postcard-save-status')
+/** Blob passed to URL.createObjectURL for a given URL. */
+const blobFor = (url: string) => vi.mocked(URL.createObjectURL).mock.calls[created().indexOf(url)][0] as Blob
+const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
+async function toFinishedCard() {
+  await openStudio()
+  add('Star')
+  fireEvent.change(within(dialog()).getByRole('textbox', { name: 'Message (optional)' }), { target: { value: 'For Grandma' } })
+  fireEvent.click(button('Preview card'))
+  return await within(dialog()).findByRole('img', { name: /^Your finished postcard/ })
+}
+
+describe('saving the finished card (MT-E1.2)', () => {
+  beforeEach(() => {
+    heldShares = []
+    clicks = []
+    failClick = 0
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push({ href: this.getAttribute('href') ?? '', download: this.download, connected: this.isConnected })
+      if (failClick-- > 0) throw new Error('synthetic download block')
+    })
+  })
+
+  it('desktop: Download PNG hands over exactly the composed preview PNG with a neutral name, once, and writes nothing', async () => {
+    const { writes } = setup(ACCOUNT)
+    const before = writes()
+    const image = await toFinishedCard()
+    expect(within(dialog()).queryByRole('button', { name: 'Save to Photos' })).toBeNull()
+    expect(within(dialog()).queryByText(/press and hold/)).toBeNull()
+    const download = button('Download PNG')
+    act(() => download.focus())
+    const urlsBefore = created().length
+    fireEvent.click(download)
+    expect(clicks).toHaveLength(1)
+    const [click] = clicks
+    expect(click.connected).toBe(true)
+    expect(click.href).toBe(image.getAttribute('src'))
+    expect(click.download).toMatch(/^music-tree-postcard-\d{4}-\d{2}-\d{2}\.png$/)
+    // The downloaded URL is the preview's own URL for the composed Blob: real PNG bytes, image/png.
+    const blob = blobFor(click.href)
+    expect(blob).toBe(await composeRaster.mock.results[0].value)
+    expect(blob.type).toBe('image/png')
+    expect(await bytesOf(blob)).toEqual(COMPOSED_BYTES)
+    expect(saveStatus()?.textContent).toBe(`Download started: ${click.download}. Look in your downloads.`)
+    expect(saveStatus()?.getAttribute('role')).toBe('status')
+    expect(dialog().querySelectorAll('a, [download]')).toHaveLength(0)
+    expect(document.activeElement).toBe(download)
+    // No recapture, no recomposition, no new URL, no write; no identifier in the name.
+    expect(captureRaster).toHaveBeenCalledTimes(1)
+    expect(composeRaster).toHaveBeenCalledTimes(1)
+    expect(created()).toHaveLength(urlsBefore)
+    expect(click.download).not.toContain(ACCOUNT.kind === 'account' ? ACCOUNT.userId : '')
+    expect(writes()).toBe(before)
+  })
+
+  it('ignores an accidental second click during the guard, then allows another download', async () => {
+    setup()
+    await toFinishedCard()
+    fireEvent.click(button('Download PNG'))
+    fireEvent.click(button('Download PNG'))
+    expect(clicks).toHaveLength(1)
+    expect(button('Download PNG').getAttribute('aria-disabled')).toBe('true')
+    await waitFor(() => expect(button('Download PNG').getAttribute('aria-disabled')).toBeNull(), { timeout: DOWNLOAD_GUARD_MS + 3000 })
+    fireEvent.click(button('Download PNG'))
+    expect(clicks).toHaveLength(2)
+    expect(composeRaster).toHaveBeenCalledTimes(1)
+  })
+
+  it('a blocked download keeps the card and design for another try', async () => {
+    failClick = 1
+    setup()
+    await toFinishedCard()
+    fireEvent.click(button('Download PNG'))
+    expect(within(dialog()).getByRole('alert').textContent).toBe('The picture could not be saved. Your card is still here, so you can try again.')
+    expect(dialog().querySelectorAll('a')).toHaveLength(0)
+    expect(within(dialog()).getByRole('img', { name: /^Your finished postcard/ })).toBeTruthy()
+    fireEvent.click(button('Download PNG'))
+    expect(clicks).toHaveLength(2)
+    expect(saveStatus()?.textContent).toMatch(/^Download started: /)
+    fireEvent.click(button('Back to editing'))
+    expect(decorations()).toHaveLength(1)
+    expect((within(dialog()).getByRole('textbox', { name: 'Message (optional)' }) as HTMLInputElement).value).toBe('For Grandma')
+  })
+
+  it('iPhone: Save to Photos opens the system menu with the composed PNG and never claims a save', async () => {
+    const platform = iphonePlatform()
+    environment.savePlatform = () => platform
+    setup()
+    await toFinishedCard()
+    expect(within(dialog()).getByText('Save to Photos opens your device’s menu. Choose “Save Image” there to add the postcard to Photos.')).toBeTruthy()
+    expect(within(dialog()).getByText('You can also press and hold the picture to save it.')).toBeTruthy()
+    expect(button('Download PNG')).toBeTruthy()
+    fireEvent.click(button('Save to Photos'))
+    expect(platform.share).toHaveBeenCalledTimes(1)
+    const [{ data }] = heldShares
+    expect(data.files).toHaveLength(1)
+    const file = data.files![0]
+    expect(file.type).toBe('image/png')
+    expect(file.name).toMatch(/^music-tree-postcard-\d{4}-\d{2}-\d{2}\.png$/)
+    expect(await bytesOf(file)).toEqual(COMPOSED_BYTES)
+    expect(saveStatus()?.textContent).toBe('The menu is open. Choose “Save Image” to add the postcard to Photos.')
+    // While the menu is open nothing else starts.
+    expect(button('Save to Photos').getAttribute('aria-disabled')).toBe('true')
+    expect(button('Download PNG').getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(button('Save to Photos'))
+    fireEvent.click(button('Download PNG'))
+    expect(platform.share).toHaveBeenCalledTimes(1)
+    expect(clicks).toHaveLength(0)
+    await act(async () => { heldShares[0].resolve() })
+    expect(saveStatus()?.textContent).toBe('The menu has closed. If you chose “Save Image”, the postcard is in your Photos.')
+    expect(dialog().textContent).not.toMatch(/saved to photos/i)
+    expect(captureRaster).toHaveBeenCalledTimes(1)
+    expect(composeRaster).toHaveBeenCalledTimes(1)
+  })
+
+  it('iPhone: a dismissed menu is reported as cancelled; a failed one as an error, with retry', async () => {
+    const platform = iphonePlatform()
+    environment.savePlatform = () => platform
+    setup()
+    await toFinishedCard()
+    fireEvent.click(button('Save to Photos'))
+    await act(async () => { heldShares[0].reject(new DOMException('dismissed', 'AbortError')) })
+    expect(saveStatus()?.textContent).toBe('Saving was cancelled. Your card is still here.')
+    fireEvent.click(button('Save to Photos'))
+    await act(async () => { heldShares[1].reject(new DOMException('denied', 'NotAllowedError')) })
+    expect(within(dialog()).getByRole('alert').textContent).toBe('The picture could not be saved. Your card is still here, so you can try again.')
+    fireEvent.click(button('Save to Photos'))
+    expect(platform.share).toHaveBeenCalledTimes(3)
+    expect(within(dialog()).getByRole('img', { name: /^Your finished postcard/ })).toBeTruthy()
+  })
+
+  it('iPhone without file sharing falls back to Download PNG with phone wording', async () => {
+    environment.savePlatform = () => ({ ...iphonePlatform(), canShare: vi.fn(() => false) })
+    setup()
+    await toFinishedCard()
+    expect(within(dialog()).queryByRole('button', { name: 'Save to Photos' })).toBeNull()
+    fireEvent.click(button('Download PNG'))
+    expect(saveStatus()?.textContent).toMatch(/^Download started: music-tree-postcard-.*\.png\. On a phone or tablet, look in the Files or Gallery app\.$/)
+  })
+
+  it('Android: only Download PNG and the press-and-hold hint; the system menu is never opened', async () => {
+    const platform = androidPlatform()
+    environment.savePlatform = () => platform
+    setup()
+    await toFinishedCard()
+    expect(within(dialog()).queryByRole('button', { name: 'Save to Photos' })).toBeNull()
+    expect(within(dialog()).getByText('You can also press and hold the picture to save it.')).toBeTruthy()
+    fireEvent.click(button('Download PNG'))
+    expect(clicks).toHaveLength(1)
+    expect(platform.share).not.toHaveBeenCalled()
+    expect(saveStatus()?.textContent).toMatch(/On a phone or tablet, look in the Files or Gallery app\.$/)
+  })
+
+  it('a menu result after Back to editing, a new preview or unmount is dropped', async () => {
+    const platform = iphonePlatform()
+    environment.savePlatform = () => platform
+    const view = setup()
+    const image = await toFinishedCard()
+    const previewUrl = image.getAttribute('src')
+    fireEvent.click(button('Save to Photos'))
+    fireEvent.click(button('Back to editing'))
+    expect(revoked()).toContain(previewUrl)
+    await act(async () => { heldShares[0].resolve() })
+    expect(within(dialog()).queryByText(/The menu has closed/)).toBeNull()
+    // A new preview starts with a clean save row; the old menu result cannot reach it.
+    fireEvent.click(button('Preview card'))
+    await within(dialog()).findByRole('img', { name: /^Your finished postcard/ })
+    expect(saveStatus()?.textContent).toBe('')
+    fireEvent.click(button('Save to Photos'))
+    expect(platform.share).toHaveBeenCalledTimes(2)
+    view.unmount()
+    await act(async () => { heldShares[1].resolve() })
+    expect(document.querySelectorAll('a')).toHaveLength(0)
+    urlsBalanced()
+  })
+
+  it('a context change while the menu is open closes the studio; nothing is delivered afterwards', async () => {
+    const platform = iphonePlatform()
+    environment.savePlatform = () => platform
+    const { rerenderWith, writes } = setup()
+    const before = writes()
+    await toFinishedCard()
+    fireEvent.click(button('Save to Photos'))
+    rerenderWith({ kind: 'guest', status: 'paused' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(async () => { heldShares[0].resolve() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(platform.share).toHaveBeenCalledTimes(1)
+    expect(clicks).toHaveLength(0)
+    expect(writes()).toBe(before)
+    urlsBalanced()
+  })
+})
+
 describe('closing and lifetime', () => {
   it('closes an unchanged card at once and returns focus to the entry; every URL is revoked', async () => {
     setup()
@@ -371,7 +589,7 @@ describe('closing and lifetime', () => {
     add('Star')
     vi.mocked(window.confirm).mockReturnValueOnce(false)
     fireEvent.keyDown(document, { key: 'Escape' })
-    expect(window.confirm).toHaveBeenLastCalledWith('Close the Postcard Studio? Your card is not saved and will be lost.')
+    expect(window.confirm).toHaveBeenLastCalledWith('Close the Postcard Studio? Your design will be lost. Pictures you already saved stay on your device.')
     expect(dialog()).toBeTruthy()
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).toBeNull()

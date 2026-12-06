@@ -4,14 +4,17 @@
 // accepted E0 hook. That frozen capture is the card's only source: editing,
 // previewing and retrying never read the repository again, so later practice
 // cannot change an open card. The design lives in this component's state and
-// is discarded when it unmounts. Nothing is stored, sent, downloaded or shared.
-import { useCallback, useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+// is discarded when it unmounts. Nothing is stored or sent. MT-E1.2: on the
+// finished-card preview the user can deliberately save that exact composed PNG
+// as a local picture (postcardExport.ts); Music Tree keeps no copy.
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { formatMessage, LANG_ATTRIBUTE, MESSAGES, type Locale, type Messages } from '../../i18n/messages'
 import { TreeSnapshotCancelledError } from '../snapshotImage'
 import { useTreeMemoryCapture, type TreeMemoryCapture } from '../treeMemoryCapture'
 import { assertSnapshotContextEligible, describeTreeSnapshot, type TreeSnapshotContext } from '../treeSnapshot'
 import { composePostcardPng } from './composePostcard'
 import { DecorationIcon, PostcardCard } from './PostcardCard'
+import { browserSavePlatform, detectSaveRoutes, downloadPostcard, openSystemSaveMenu, postcardFile, postcardFileName, type SaveRoutes } from './postcardExport'
 import {
   CARD_HEIGHT, CARD_WIDTH, DECORATION_KINDS, designReducer, displayMessage, INITIAL_DESIGN, isDesignChanged, MAX_DECORATIONS,
   MESSAGE_MAX_LENGTH, MOVE_STEP, MOVE_STEP_LARGE, TREATMENT_PAINT, TREATMENTS, type DecorationKind, type TreatmentId,
@@ -57,7 +60,14 @@ export function PostcardEntry({ context, locale }: PostcardAccess) {
 }
 
 type Source = { capture: TreeMemoryCapture; url: string }
-type Preview = { status: 'rendering' } | { status: 'ready'; url: string } | { status: 'failed' }
+type Preview = { status: 'rendering' } | { status: 'ready'; url: string; png: Blob } | { status: 'failed' }
+/** What the save row truthfully knows; never "saved to Photos". */
+type SaveState =
+  | { status: 'idle' } | { status: 'menu-open' } | { status: 'menu-closed' } | { status: 'cancelled' } | { status: 'failed' }
+  | { status: 'download-started'; fileName: string }
+const SAVE_IDLE: SaveState = { status: 'idle' }
+/** A second Download click within this time is ignored (accidental double click). */
+export const DOWNLOAD_GUARD_MS = 1500
 
 const decorationName = (t: Messages, kind: DecorationKind) => ({
   star: t.postcardDecorationStar, note: t.postcardDecorationNote, notes: t.postcardDecorationNotes, ribbon: t.postcardDecorationRibbon,
@@ -67,6 +77,16 @@ const decorationLabel = (t: Messages, kind: DecorationKind, index: number) => `$
 const treatmentName = (t: Messages, treatment: TreatmentId) => ({
   frost: t.postcardTreatmentFrost, night: t.postcardTreatmentNight, cabin: t.postcardTreatmentCabin,
 })[treatment]
+
+const saveMessage = (t: Messages, save: SaveState, routes: SaveRoutes) => {
+  switch (save.status) {
+    case 'download-started': return formatMessage(routes.touch ? t.postcardSaveDownloadedTouch : t.postcardSaveDownloaded, { file: save.fileName })
+    case 'menu-open': return t.postcardSaveMenuOpen
+    case 'menu-closed': return t.postcardSaveMenuClosed
+    case 'cancelled': return t.postcardSaveCancelled
+    default: return ''
+  }
+}
 
 type PostcardStudioProps = PostcardAccess & { onClose: () => void }
 
@@ -90,6 +110,12 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   const backButtonRef = useRef<HTMLButtonElement>(null)
   const addButtonRefs = useRef<Partial<Record<DecorationKind, HTMLButtonElement | null>>>({})
   const previewRequest = useRef<AbortController | null>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [save, setSave] = useState<SaveState>(SAVE_IDLE)
+  const [downloadGuard, setDownloadGuard] = useState(false)
+  const saveToken = useRef(0)
+  const guardTimer = useRef<number | undefined>(undefined)
+  const platform = useMemo(() => (environment.savePlatform ?? browserSavePlatform)(), [environment])
   const drag = useRef<{ id: string; pointerId: number } | null>(null)
   const focusAfterRender = useRef<string | null>(null)
 
@@ -120,6 +146,15 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   }, [preview])
   // Unmount cancels a composition in flight; it can then deliver nothing.
   useEffect(() => () => { previewRequest.current?.abort(); previewRequest.current = null }, [])
+  // Unmount also drops a pending system-menu result and the download guard timer.
+  useEffect(() => () => { saveToken.current++; window.clearTimeout(guardTimer.current) }, [])
+  /** Forget every save result of the previous preview. */
+  const resetSave = () => {
+    saveToken.current++
+    window.clearTimeout(guardTimer.current)
+    setDownloadGuard(false)
+    setSave(SAVE_IDLE)
+  }
 
   const latest = useRef({ design, onClose, t })
   useLayoutEffect(() => { latest.current = { design, onClose, t } })
@@ -179,13 +214,14 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   const startPreview = () => {
     if (!source) return
     previewRequest.current?.abort()
+    resetSave()
     const controller = new AbortController()
     previewRequest.current = controller
     setPreview({ status: 'rendering' })
     composePostcardPng(design, source.capture.png, { signal: controller.signal, environment }).then((png) => {
       if (controller.signal.aborted || previewRequest.current !== controller) return
       previewRequest.current = null
-      setPreview({ status: 'ready', url: URL.createObjectURL(png) })
+      setPreview({ status: 'ready', url: URL.createObjectURL(png), png })
     }, () => {
       if (controller.signal.aborted || previewRequest.current !== controller) return
       previewRequest.current = null
@@ -195,7 +231,47 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   const backToEditing = () => {
     previewRequest.current?.abort()
     previewRequest.current = null
+    resetSave()
     setPreview(null)
+  }
+
+  // Save routes for the finished card (MT-E1.2), decided once per ready preview.
+  const ready = preview?.status === 'ready' ? preview : null
+  const routes = useMemo<SaveRoutes>(() => {
+    if (!ready) return { photosMenu: false, touch: false }
+    try { return detectSaveRoutes(postcardFile(ready.png, postcardFileName()), platform) } catch { return { photosMenu: false, touch: platform.coarsePointer } }
+  }, [ready, platform])
+  const menuOpen = save.status === 'menu-open'
+  const downloadCard = () => {
+    const panel = panelRef.current
+    if (!ready || !panel || menuOpen || downloadGuard) return
+    const fileName = postcardFileName()
+    saveToken.current++
+    try {
+      downloadPostcard(ready.url, fileName, panel)
+    } catch {
+      setSave({ status: 'failed' })
+      return
+    }
+    setSave({ status: 'download-started', fileName })
+    setDownloadGuard(true)
+    window.clearTimeout(guardTimer.current)
+    guardTimer.current = window.setTimeout(() => setDownloadGuard(false), DOWNLOAD_GUARD_MS)
+  }
+  const saveToPhotos = () => {
+    if (!ready || !routes.photosMenu || menuOpen) return
+    const token = ++saveToken.current
+    let file: File
+    try { file = postcardFile(ready.png, postcardFileName()) } catch { setSave({ status: 'failed' }); return }
+    setSave({ status: 'menu-open' })
+    // Requested synchronously inside this click (the system needs the gesture).
+    openSystemSaveMenu(file, platform).then((result) => {
+      if (token !== saveToken.current) return
+      setSave({ status: result === 'closed' ? 'menu-closed' : 'cancelled' })
+    }, () => {
+      if (token !== saveToken.current) return
+      setSave({ status: 'failed' })
+    })
   }
   const wasPreviewing = useRef(false)
   useEffect(() => {
@@ -300,6 +376,17 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
         {preview.status === 'ready' && <img className="postcard-preview-image" src={preview.url} width={CARD_WIDTH} height={CARD_HEIGHT}
           alt={`${t.postcardPreviewAlt}. ${treatmentName(t, design.treatment)}.${shownMessage ? ` “${shownMessage}”` : ''} ${describeTreeSnapshot(source.capture.snapshot)}`} />}
       </div>
+      {preview.status === 'ready' && <div className="postcard-save">
+        <div className="postcard-actions">
+          {routes.photosMenu && <button type="button" className="postcard-primary" aria-disabled={menuOpen || undefined} onClick={saveToPhotos}>{t.postcardSaveToPhotos}</button>}
+          <button type="button" className={routes.photosMenu ? undefined : 'postcard-primary'} aria-disabled={menuOpen || downloadGuard || undefined} onClick={downloadCard}>{t.postcardDownload}</button>
+        </div>
+        {routes.photosMenu && <p className="postcard-help">{t.postcardSavePhotosHint}</p>}
+        {routes.touch && <p className="postcard-help">{t.postcardSaveHoldHint}</p>}
+        {save.status === 'failed'
+          ? <p className="postcard-save-status" role="alert">{t.postcardSaveFailed}</p>
+          : <p className="postcard-save-status" role="status">{saveMessage(t, save, routes)}</p>}
+      </div>}
       <div className="postcard-actions"><button ref={backButtonRef} type="button" onClick={backToEditing}>{t.postcardBackToEditing}</button></div>
     </div>
   } else {
@@ -349,7 +436,7 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
   return (
     <dialog ref={dialogRef} className="postcard-studio" aria-modal="true" aria-labelledby={titleId} lang={LANG_ATTRIBUTE[locale]}
       onCancel={(event) => event.preventDefault()}>
-      <div className="postcard-studio-panel">
+      <div className="postcard-studio-panel" ref={panelRef}>
         <header className="postcard-studio-header">
           <h2 id={titleId} ref={headingRef} tabIndex={-1}>{t.postcardTitle}</h2>
           <button type="button" className="postcard-close-button" onClick={requestClose}>{t.postcardClose}</button>

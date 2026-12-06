@@ -71,3 +71,8 @@ PO explicitly clarified: **wait for M1.3-R1 implementation acceptance**. Hold MT
 - An in-app album, guest IndexedDB memories, private account cloud records/images, and memory backup/import are deferred together. The approved hybrid architecture remains the future direction, not current implementation scope. Sharing is not prioritized; Time Capsule remains deferred.
 - Browsers cannot guarantee a silent direct write into the phone photo library. Explain any required operating-system save action accurately and offer a usable PNG/image fallback. No new cloud service, upload, social sharing feature or photo-library permission mechanism is authorized.
 - Reuse the accepted E0/E1.1 image and current artwork. Preserve all saved progress, account/guest isolation, initial leaves and growth/reward/punishment rules. No provider launch, push or deployment follows from recording this decision. See [the focused E1.2 scope](MT-E1-2-SCOPE.md).
+
+## Status update (2026-12-05, later)
+
+- The PO approved Claude's MT-E1.2 technical plan in chat on 2026-12-05, including offering the system save menu only on iPhone/iPad (Android and desktop use Download PNG), and a local headless Chrome evidence run with synthetic data.
+- Local postcard saving is implemented under `MUSIC-TREE-MT-E1-2-IMPL-001` and is **not accepted**; independent WORK review and PO acceptance are pending. Real-phone Photos/Gallery saving is unverified. Album, cloud/guest-local memories, backup/import, sharing and Time Capsule remain deferred; publication still needs the legal/privacy release gate and separate owner approval.
