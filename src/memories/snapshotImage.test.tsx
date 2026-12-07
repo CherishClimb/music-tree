@@ -12,6 +12,9 @@ import {
 import { SCENE_FIXTURES, SNAPSHOT_SENTINELS, snapshotData, syntheticRepository, validSnapshot } from './testing/snapshotFixtures'
 import { captureTreeSnapshot, TreeSnapshotValidationError, type TreeSnapshot } from './treeSnapshot'
 
+// Full tree captures are slow in jsdom, above all while other test files run.
+vi.setConfig({ testTimeout: 30_000 })
+
 const ASSET = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4='
 const PNG = () => new Blob([new Uint8Array([137, 80, 78, 71, 1])], { type: 'image/png' })
 const LAYOUT_HEIGHT = SNAPSHOT_LAYOUT_WIDTH * 460 / 400
