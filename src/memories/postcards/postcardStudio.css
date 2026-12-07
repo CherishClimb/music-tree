@@ -1,30 +1,36 @@
-/* MT-E1.1 Postcard Studio. Scoped classes only; no global styles change. */
+/* Postcard Studio ("Paper Garden"). Scoped classes only; no global styles change. */
 
 .postcard-entry-button {
   min-height: 48px;
-  border: 1px solid rgba(99, 129, 174, 0.55);
+  border: 1px solid #b9c3a9;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(255, 246, 225, 0.95), rgba(220, 236, 252, 0.95));
-  color: #315a7f;
-  font-weight: 850;
+  background: #fbf7ec;
+  color: #4b5a3e;
+  font-weight: 750;
 }
 
+/* The studio always fits the visible screen. It sets --studio-height and
+   --studio-top from the visual viewport, so an open keyboard shrinks the card
+   instead of covering it. */
 .postcard-studio {
+  --ink: #3f4a37;
+  --sage: #5f7350;
+  --line: #d9dcc8;
   position: fixed;
   z-index: 110;
-  inset: 0;
+  inset: var(--studio-top, 0) 0 auto;
+  box-sizing: border-box;
   width: 100%;
-  height: 100%;
+  height: var(--studio-height, 100dvh);
   max-width: none;
   max-height: none;
   margin: 0;
   border: 0;
-  padding: 16px;
+  padding: 24px;
   display: grid;
-  /* Top-anchored: when the controls grow or shrink (a Remove button, a help
-     line), the card does not move under a finger or pointer mid-drag. */
-  place-items: start center;
-  background: rgba(25, 45, 72, 0.6);
+  place-items: center;
+  overflow: hidden;
+  background: transparent;
 }
 
 .postcard-studio:not([open]) {
@@ -32,37 +38,42 @@
 }
 
 .postcard-studio::backdrop {
-  background: transparent;
+  background: rgba(66, 72, 56, 0.5);
 }
 
 .postcard-studio-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(1080px, 100%);
-  max-height: 100%;
-  overflow: auto;
-  padding: 18px 20px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 24px;
-  background: linear-gradient(160deg, #fbfeff, #eef4fd);
-  color: #2f5577;
-  box-shadow: 0 24px 70px rgba(27, 48, 79, 0.3);
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template: 'header header' auto 'stage tabs' auto 'stage controls' minmax(0, 1fr) / minmax(0, 1fr) minmax(300px, 380px);
+  gap: 14px 28px;
+  width: min(980px, 100%);
+  height: min(880px, 100%);
+  padding: 16px 24px 24px;
+  border-radius: 20px;
+  background: #fbf8f0;
+  color: var(--ink);
+  box-shadow: 0 20px 60px rgba(52, 58, 42, 0.25);
   text-align: left;
 }
 
 .postcard-studio-header {
+  grid-area: header;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .postcard-studio-header h2 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-family: Georgia, serif;
-  font-size: 1.5rem;
-  color: #27426b;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.35rem;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--ink);
 }
 
 .postcard-studio-header h2:focus {
@@ -71,70 +82,87 @@
 
 .postcard-studio button {
   min-height: 44px;
-  padding: 8px 16px;
-  border: 1px solid rgba(99, 129, 174, 0.55);
-  border-radius: 14px;
-  background: #ffffff;
-  color: #2f5577;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink);
   font: inherit;
-  font-weight: 750;
   cursor: pointer;
 }
 
 .postcard-studio button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+  opacity: 0.35;
+  cursor: default;
 }
 
 .postcard-studio button:focus-visible,
 .postcard-studio input:focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--sage);
   outline-offset: 2px;
 }
 
 .postcard-studio .postcard-primary {
-  border-color: #3b6fb6;
-  background: linear-gradient(135deg, #4d83cf, #3b6fb6);
+  padding: 8px 20px;
+  border-radius: 22px;
+  background: var(--sage);
   color: #ffffff;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.postcard-not-saved {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 244, 214, 0.9);
-  color: #6b4d12;
-  font-size: 0.92rem;
+.postcard-studio button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.postcard-studio .postcard-icon-button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.postcard-icon-button > svg:not(.postcard-decoration-icon) {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .postcard-state {
+  grid-area: 2 / 1 / -1 / -1;
   display: grid;
+  place-content: center;
   justify-items: center;
   gap: 12px;
-  padding: 48px 16px;
   text-align: center;
 }
 
-.postcard-editor {
+/* The whole card, as large as the free space allows. */
+.postcard-stage {
+  grid-area: stage;
   display: grid;
-  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.postcard-card-frame {
-  width: 100%;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
 }
 
 .postcard-card-svg {
   display: block;
-  width: 100%;
+  width: min(100cqw, 100cqh * 1000 / 1400);
   height: auto;
   aspect-ratio: 1000 / 1400;
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(27, 48, 79, 0.18);
+  background: #fbf7ec;
+  box-shadow: 0 3px 16px rgba(72, 78, 58, 0.2);
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .postcard-card-svg[data-movable] {
@@ -143,7 +171,7 @@
 
 /* Decorations and the message on the card. Selection is a soft glow drawn in
    the editor's SVG; keyboard focus adds a solid two-tone ring. Both exist only
-   in the editor, never in the preview or the saved PNG. */
+   in the editor, never in the exported PNG. */
 .postcard-movable {
   cursor: grab;
   outline: none;
@@ -159,201 +187,396 @@
 
 /* Shown only while the last input was the keyboard (set on the dialog by the
    studio), so dragging or tapping shows just the soft selection glow. */
-.postcard-studio[data-input="keyboard"] .postcard-movable:focus .postcard-focus-ring {
+.postcard-studio[data-input='keyboard'] .postcard-movable:focus .postcard-focus-ring {
   display: inline;
 }
 
-.postcard-controls {
+.postcard-tabs {
+  grid-area: tabs;
   display: grid;
-  gap: 14px;
-  align-content: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
 }
 
-.postcard-group {
-  margin: 0;
-  padding: 12px 14px;
-  border: 1px solid rgba(146, 172, 208, 0.55);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.postcard-group legend,
-.postcard-message label {
+.postcard-studio .postcard-tabs button {
   padding: 0 4px;
-  font-weight: 800;
-  color: #27426b;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #66705b;
 }
 
-.postcard-count {
-  margin-left: 6px;
+.postcard-studio .postcard-tabs button[aria-selected='true'] {
+  border-bottom-color: var(--sage);
+  color: var(--ink);
   font-weight: 600;
+}
+
+.postcard-controls {
+  grid-area: controls;
+  min-width: 0;
+}
+
+.postcard-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.postcard-choice {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
   font-size: 0.88rem;
-  color: #58738c;
-}
-
-.postcard-treatments,
-.postcard-add-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.postcard-treatment {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 6px 12px 6px 8px;
-  border: 2px solid transparent;
-  border-radius: 14px;
-  background: #ffffff;
+  line-height: 1.15;
+  text-align: center;
   cursor: pointer;
 }
 
-.postcard-treatment[data-checked] {
-  border-color: #3b6fb6;
+.postcard-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.postcard-treatment input {
-  margin: 0;
+.postcard-thumb {
+  position: relative;
+  box-sizing: border-box;
+  display: block;
+  width: 84px;
+  aspect-ratio: 5 / 7;
+  border-radius: 10px;
+  outline: 1px solid var(--line);
 }
 
-.postcard-treatment:focus-within {
-  outline: 3px solid #2563eb;
+.postcard-thumb img,
+.postcard-thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.postcard-choice input:checked + .postcard-thumb {
+  outline: 2px solid var(--sage);
   outline-offset: 2px;
 }
 
-.postcard-swatch {
-  width: 28px;
-  height: 36px;
-  border: 3px solid;
-  border-radius: 6px;
+.postcard-choice input:focus-visible + .postcard-thumb {
+  outline: 4px solid var(--sage);
+  outline-offset: 2px;
 }
 
-/* Icon-only palette: the name is the button's accessible name and tooltip. */
-.postcard-studio .postcard-add-button {
-  display: inline-grid;
-  place-items: center;
-  width: 52px;
-  min-width: 48px;
-  height: 52px;
-  min-height: 48px;
-  padding: 4px;
+/* The chosen thumbnail's check mark: a disc and a drawn tick. */
+.postcard-choice input:checked + .postcard-thumb::before,
+.postcard-choice input:checked + .postcard-thumb::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.postcard-choice input:checked + .postcard-thumb::before {
+  top: -6px;
+  right: -6px;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #fbf8f0;
+  border-radius: 50%;
+  background: var(--sage);
+}
+
+.postcard-choice input:checked + .postcard-thumb::after {
+  top: -1.5px;
+  right: 0.5px;
+  width: 5px;
+  height: 8px;
+  border: solid #ffffff;
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+
+/* Scene tab: the natural and the magical collection, small square views of each scene. */
+.postcard-collections {
+  display: grid;
+  gap: 22px;
+}
+
+.postcard-collection h3 {
+  margin: 0 0 10px;
+  color: #66705b;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.postcard-scenes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 6px;
+}
+
+.postcard-scenes .postcard-choice {
+  font-size: 0.78rem;
+}
+
+.postcard-scenes .postcard-thumb {
+  width: min(72px, 100%);
+  aspect-ratio: 1;
+  border-radius: 14px;
+}
+
+.postcard-palette {
+  display: grid;
+  grid-template-columns: repeat(5, 44px);
+  gap: 12px 20px;
 }
 
 .postcard-decoration-icon {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
 }
 
-.postcard-help,
-.postcard-note {
-  margin: 8px 0 0;
-  font-size: 0.9rem;
-  color: #4b6683;
-}
-
-.postcard-studio .postcard-remove-button {
-  margin-top: 8px;
-  border-color: #c25a6b;
-  color: #9b2f42;
-}
-
-.postcard-message {
+.postcard-text {
   display: grid;
-  gap: 6px;
-}
-
-.postcard-message input {
-  min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid rgba(99, 129, 174, 0.7);
-  border-radius: 12px;
-  font: inherit;
-  color: #27426b;
-  background: #ffffff;
-}
-
-.postcard-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.postcard-preview {
-  display: grid;
-  justify-items: center;
-  gap: 14px;
-}
-
-.postcard-preview-card {
-  width: min(100%, 460px);
-}
-
-.postcard-preview-image {
-  display: block;
-  width: 100%;
-  height: auto;
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(27, 48, 79, 0.22);
-}
-
-/* MT-E1.2: saving the finished card as a local picture. */
-.postcard-save {
-  display: grid;
-  justify-items: center;
   gap: 8px;
-  width: min(100%, 460px);
-  text-align: center;
 }
 
-.postcard-save .postcard-actions {
-  justify-content: center;
+/* 16 px keeps iOS from zooming the page when the field is focused. */
+.postcard-text input[type='text'] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #b9c3a9;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+  font-size: max(16px, 1rem);
 }
 
-.postcard-save .postcard-help {
+.postcard-signature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
+.postcard-signature input {
+  flex: none;
+  width: 20px;
+  height: 20px;
   margin: 0;
+  accent-color: var(--sage);
 }
 
-.postcard-studio button[aria-disabled="true"] {
-  opacity: 0.55;
-  cursor: progress;
-}
-
-.postcard-save-status {
+.postcard-notice {
+  position: absolute;
+  top: 68px;
+  left: 50%;
+  z-index: 1;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 32px);
   margin: 0;
-  min-height: 1.4em;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fffdf6;
+  font-size: 0.92rem;
+  transform: translateX(-50%);
 }
 
 .postcard-live {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
+/* Phones and upright tablets: card, tabs and one category's controls on one screen. */
+@media (max-width: 640px), (max-width: 900px) and (min-height: 521px) {
   .postcard-studio {
     padding: 0;
   }
 
   .postcard-studio-panel {
+    grid-template: 'header' auto 'stage' minmax(0, 1fr) 'tabs' auto 'controls' 100px / minmax(0, 1fr);
+    gap: 6px;
+    width: 100%;
     height: 100%;
+    padding: max(4px, env(safe-area-inset-top)) 12px max(6px, env(safe-area-inset-bottom));
     border-radius: 0;
-    padding: 12px;
   }
 
-  .postcard-editor {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .postcard-card-frame {
-    width: min(100%, 360px);
+  .postcard-tabs,
+  .postcard-controls {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 640px;
     justify-self: center;
+  }
+
+  .postcard-choices {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .postcard-choice {
+    font-size: 0.75rem;
+  }
+
+  .postcard-thumb {
+    width: min(46px, 100%);
+  }
+
+  /* One row to swipe; the card above keeps its size. The padding holds the check mark. */
+  .postcard-collections {
+    display: flex;
+    gap: 20px;
+    margin: 0 -12px;
+    padding: 2px 12px 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .postcard-collection {
+    flex: none;
+  }
+
+  /* Stays visible while its collection is swiped. */
+  .postcard-collection h3 {
+    position: sticky;
+    left: 0;
+    width: max-content;
+    margin-bottom: 7px;
+    font-size: 0.72rem;
+  }
+
+  .postcard-scenes {
+    display: flex;
+    gap: 8px;
+  }
+
+  .postcard-scenes .postcard-choice {
+    flex: none;
+    min-width: 60px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .postcard-scenes .postcard-thumb {
+    width: 50px;
+    border-radius: 12px;
+  }
+
+  .postcard-palette {
+    justify-content: space-around;
+    gap: 6px 0;
+  }
+
+  .postcard-text {
+    gap: 4px;
+    padding-top: 4px;
+  }
+
+  /* Typing: only the card and the field, directly above the keyboard. */
+  .postcard-studio[data-keyboard='open'] .postcard-studio-panel {
+    grid-template: 'stage' minmax(0, 1fr) 'controls' auto / minmax(0, 1fr);
+  }
+
+  .postcard-studio[data-keyboard='open'] .postcard-studio-header,
+  .postcard-studio[data-keyboard='open'] .postcard-tabs,
+  .postcard-studio[data-keyboard='open'] .postcard-signature {
+    display: none;
+  }
+}
+
+/* No room for the title beside the action button: kept for screen readers only. */
+@media (max-width: 640px) {
+  .postcard-studio-header h2 {
+    overflow: hidden;
+    color: transparent;
+    white-space: nowrap;
+  }
+}
+
+/* Phones, landscape: the two-column layout without the large margins. */
+@media (min-width: 641px) and (max-height: 520px) {
+  .postcard-studio {
+    padding: 0;
+  }
+
+  .postcard-studio-panel {
+    gap: 4px 20px;
+    width: 100%;
+    height: 100%;
+    padding: 4px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+    border-radius: 0;
+  }
+
+  .postcard-choices {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .postcard-choice {
+    font-size: 0.75rem;
+  }
+
+  .postcard-thumb {
+    width: min(56px, 100%);
+  }
+}
+
+/* Low screens beside the card: each collection is one row to swipe. The padding holds the check mark. */
+@media (min-width: 641px) and (max-height: 520px), (min-width: 901px) and (max-height: 640px) {
+  .postcard-collections {
+    gap: 4px;
+  }
+
+  .postcard-collection {
+    min-width: 0;
+  }
+
+  .postcard-collection h3 {
+    margin: 4px 0 0;
+  }
+
+  .postcard-scenes {
+    display: flex;
+    gap: 10px;
+    margin: 0 -8px;
+    padding: 8px 8px 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .postcard-scenes .postcard-choice {
+    flex: none;
+    min-width: 62px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .postcard-scenes .postcard-thumb {
+    width: 52px;
+  }
+}
+
+@media (pointer: coarse) {
+  .postcard-scenes,
+  .postcard-collections {
+    scrollbar-width: none;
   }
 }

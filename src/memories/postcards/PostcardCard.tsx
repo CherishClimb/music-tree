@@ -1,16 +1,15 @@
 import type { KeyboardEvent, PointerEvent, ReactNode, Ref } from 'react'
 import {
-  CARD_HEIGHT, CARD_WIDTH, DECORATION_COLORS, DECORATION_SIZE, FOOTER_Y, MESSAGE_FONT_FAMILY, messageLayout, PHOTO, TREATMENT_PAINT,
-  type Decoration, type DecorationKind, type PostcardDesign, type TreatmentId,
+  CARD_HEIGHT, CARD_WIDTH, DECORATION_COLORS, DECORATION_SIZE, MESSAGE_FONT_FAMILY, messageLayout, SCENE_PAINT, SIGNATURE_BASELINES, SIGNATURE_BOX,
+  SIGNATURE_FONT_SIZES, SIGNATURE_LINES, SIGNATURE_SPACING, signatureVisible, SUBJECT, type Decoration, type DecorationKind, type FrameId, type PostcardDesign,
 } from './postcardDesign'
-import { SceneArt, SceneDefs } from './postcardScenes'
 
-// One SVG card, used by the editor (with interaction props) and by the
-// composed image (without). Only the card around the photo and the stickers
-// on top are drawn here: the captured E0 PNG is placed unaltered. The message
-// is rendered as SVG text nodes, so it is always plain text. Selection glows,
-// focus rings and hit areas exist only in the editor markup, so the preview
-// and the downloaded PNG never contain them.
+// One SVG card, used live in the editor and for the exported image. The live
+// card shows the two pictures (painted season, captured tree) as images; the
+// export draws the same pictures itself and asks only for what lies over them
+// (see composePostcard), so both always match. The message is rendered as SVG
+// text nodes, so it is always plain text. Selection glows, focus rings and hit
+// areas exist only in the editor markup and never in the exported picture.
 
 /** Selection value for the message (decoration IDs are `decoration-N`). */
 export const MESSAGE_SELECTION = 'message'
@@ -125,19 +124,48 @@ function Glyph({ kind }: { kind: DecorationKind }) {
 /** A decoration's glyph on its own, for the studio's Add buttons. */
 export function DecorationIcon({ kind }: { kind: DecorationKind }) {
   return <svg className="postcard-decoration-icon" viewBox="-6 -6 112 112" aria-hidden="true" focusable="false">
-    <g fill={DECORATION_COLORS[kind]} stroke="#ffffff" strokeWidth="7" paintOrder="stroke"><Glyph kind={kind} /></g>
+    <g fill={DECORATION_COLORS[kind]} stroke="#ffffff" strokeWidth="4" paintOrder="stroke"><Glyph kind={kind} /></g>
   </svg>
 }
 
-/** Deterministic snow dots per treatment (no randomness between renders). */
-function snowDots(seed: number, count: number) {
-  let state = seed
-  const next = () => { state = (state * 1103515245 + 12345) % 2147483648; return state / 2147483648 }
-  return Array.from({ length: count }, () => ({ x: Math.round(next() * CARD_WIDTH), y: Math.round(next() * CARD_HEIGHT), r: +(2 + next() * 5).toFixed(1), o: +(0.45 + next() * 0.55).toFixed(2) }))
+const LEAF_PATH = 'M0 0 C-7 -7 -8 -20 0 -30 C8 -20 7 -7 0 0 Z'
+const leaf = (x: number, y: number, angle: number, scale: number, key: number) =>
+  <path key={key} d={LEAF_PATH} transform={`translate(${x} ${y}) rotate(${angle}) scale(${scale})`} />
+const blossom = (x: number, y: number, scale: number, key: number) => <g key={key} transform={`translate(${x} ${y}) scale(${scale})`}>
+  {[0, 72, 144, 216, 288].map((angle) => <ellipse key={angle} cx="0" cy="-8.5" rx="5.6" ry="7.6" transform={`rotate(${angle})`} fill="#e9b3bd" fillOpacity="0.85" />)}
+  <circle r="3.6" fill="#dfb35d" />
+</g>
+
+/** One top-left corner ornament; the others are mirrored. */
+function Corner({ frame }: { frame: 'leaves' | 'blossoms' }) {
+  return <>
+    <path d="M47 122 C51 88 72 62 124 46" fill="none" strokeWidth="2.2" strokeLinecap="round" />
+    <g stroke="none">
+      {[[49, 106, -38, 0.82], [52, 94, 52, 0.7], [59, 79, -32, 0.86], [78, 60, 118, 0.86], [94, 53, 12, 0.7], [108, 49, 108, 0.82]].map(([x, y, angle, scale], index) => leaf(x, y, angle, scale, index))}
+      {frame === 'blossoms' && [[67, 68, 1.25], [48, 124, 0.72], [126, 46, 0.72]].map(([x, y, scale], index) => blossom(x, y, scale, index))}
+    </g>
+  </>
 }
-const DOTS: Record<TreatmentId, ReturnType<typeof snowDots>> = {
-  frost: snowDots(7, 70), night: snowDots(11, 60), cabin: snowDots(5, 34), christmas: snowDots(13, 46), ice: snowDots(17, 64), garden: snowDots(19, 30),
+
+/** A delicate, optional frame in the season's own soft tone. */
+export function PostcardFrame({ frame, color }: { frame: FrameId; color: string }) {
+  if (frame === 'none') return null
+  const line = (inset: number, width: number) => <rect x={inset} y={inset} width={CARD_WIDTH - 2 * inset} height={CARD_HEIGHT - 2 * inset} rx={54 - inset} fill="none" strokeWidth={width} />
+  return <g data-postcard-layer="frame" data-frame={frame} stroke={color} fill={color}>
+    {line(22, 2)}
+    {frame !== 'line' && <>
+      {line(32, 1.2)}
+      {['', `translate(${CARD_WIDTH} 0) scale(-1 1)`, `translate(0 ${CARD_HEIGHT}) scale(1 -1)`, `translate(${CARD_WIDTH} ${CARD_HEIGHT}) scale(-1 -1)`].map((transform) =>
+        <g key={transform} transform={transform || undefined}><Corner frame={frame} /></g>)}
+    </>}
+  </g>
 }
+
+/** The small leaves beside the signature's first line (left side; mirrored on the right). */
+const signatureSprig = <>
+  <path d="M0 0 C-12 -2 -22 -7 -30 -15" fill="none" strokeWidth="1.5" strokeLinecap="round" />
+  <g stroke="none">{[[-9, -1, -18, 0.4], [-17, -5, -150, 0.4], [-22, -8, -10, 0.36], [-30, -15, -62, 0.42]].map(([x, y, angle, scale], index) => leaf(x, y, angle, scale, index))}</g>
+</>
 
 export type PostcardCardEditor = {
   svgRef: Ref<SVGSVGElement>
@@ -158,8 +186,8 @@ export type PostcardCardEditor = {
 
 type PostcardCardProps = {
   design: PostcardDesign
-  /** The captured photo: a blob: URL in the editor, a data: URL when composing. */
-  imageHref: string
+  /** Live card only: the painted season and the captured tree. The export draws both itself. */
+  pictures?: { background: string; subject: string }
   /** Per-instance namespace for paint IDs. */
   idPrefix: string
   label?: string
@@ -171,8 +199,11 @@ function FocusRing({ children }: { children: ReactNode }) {
   return <g className="postcard-focus-ring" data-editor-only="">{children}</g>
 }
 
-export function PostcardCard({ design, imageHref, idPrefix, label, editor }: PostcardCardProps) {
-  const paint = TREATMENT_PAINT[design.treatment]
+/** A finger-sized hit area even when the whole card is small (card units). */
+const HIT_RADIUS = 72
+
+export function PostcardCard({ design, pictures, idPrefix, label, editor }: PostcardCardProps) {
+  const paint = SCENE_PAINT[design.scene]
   const id = (name: string) => `${idPrefix}${name}`
   const message = messageLayout(design)
   const half = DECORATION_SIZE / 2
@@ -183,7 +214,7 @@ export function PostcardCard({ design, imageHref, idPrefix, label, editor }: Pos
   const messageHit = { x: message.box.x - pad, y: message.box.y - pad, width: message.box.width + 2 * pad, height: message.box.height + 2 * pad }
 
   const messageText = <g fill={paint.text} fontFamily={MESSAGE_FONT_FAMILY} fontStyle="italic" fontSize={message.fontSize} textAnchor="middle"
-    stroke={paint.textHalo} strokeWidth={+(message.fontSize * 0.16).toFixed(1)} strokeLinejoin="round" paintOrder="stroke">
+    stroke={paint.paper} strokeOpacity="0.8" strokeWidth={+(message.fontSize * 0.12).toFixed(1)} strokeLinejoin="round" paintOrder="stroke">
     {message.lines.map((line, index) =>
       <text key={index} x={message.x} y={+(message.firstBaseline + index * message.lineHeight).toFixed(1)}>{line}</text>)}
   </g>
@@ -191,54 +222,31 @@ export function PostcardCard({ design, imageHref, idPrefix, label, editor }: Pos
   return (
     <svg ref={editor?.svgRef} viewBox={`0 0 ${CARD_WIDTH} ${CARD_HEIGHT}`}
       width={editor ? undefined : CARD_WIDTH} height={editor ? undefined : CARD_HEIGHT}
-      className={editor ? 'postcard-card-svg' : undefined} data-treatment={design.treatment} data-postcard-card=""
+      className={editor ? 'postcard-card-svg' : undefined} data-scene={design.scene} data-postcard-card=""
       data-movable={editor && (design.decorations.length > 0 || hasMessage) ? 'true' : undefined}
       role={editor ? 'group' : undefined} aria-label={editor ? label : undefined}
       onPointerDown={editor?.onCardPointerDown} onPointerMove={editor?.onCardPointerMove}
       onPointerUp={editor?.onCardPointerEnd} onPointerCancel={editor?.onCardPointerEnd}>
-      <defs>
-        <linearGradient id={id('background')} x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stopColor={paint.background[0]} />
-          <stop offset="1" stopColor={paint.background[1]} />
-        </linearGradient>
-        {paint.glow && <radialGradient id={id('glow')} cx="0.5" cy="0.12" r="0.7">
-          <stop offset="0" stopColor={paint.glow} stopOpacity="0.45" />
-          <stop offset="1" stopColor={paint.glow} stopOpacity="0" />
-        </radialGradient>}
-        <clipPath id={id('photo-clip')}>
-          <rect x={PHOTO.x} y={PHOTO.y} width={PHOTO.width} height={PHOTO.height} rx={PHOTO.radius} />
-        </clipPath>
-        <filter id={id('soft-shadow')} x="-20%" y="-20%" width="140%" height="140%">
-          <feDropShadow dx="0" dy="6" stdDeviation="9" floodColor="#1d2c4f" floodOpacity="0.22" />
-        </filter>
-        <filter id={id('sticker-shadow')} x="-30%" y="-30%" width="160%" height="160%">
-          <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#1d2c4f" floodOpacity="0.3" />
-        </filter>
-        <SceneDefs treatment={design.treatment} id={id} />
-        {editor && <radialGradient id={id('selection-glow')} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="0.55" stopColor="#cfe3ff" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#9cc4ff" stopOpacity="0" />
-        </radialGradient>}
-      </defs>
+      {editor && <defs>
+        <radialGradient id={id('selection-glow')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#ffffff" stopOpacity="0.9" />
+          <stop offset="0.6" stopColor="#a9bb95" stopOpacity="0.5" />
+          <stop offset="1" stopColor="#8fa37c" stopOpacity="0" />
+        </radialGradient>
+      </defs>}
 
-      <g data-postcard-layer="scenery" aria-hidden={editor ? 'true' : undefined}>
-        <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx="36" fill={`url(#${id('background')})`} />
-        {paint.glow && <rect width={CARD_WIDTH} height={CARD_HEIGHT} rx="36" fill={`url(#${id('glow')})`} />}
-        {DOTS[design.treatment].map((dot, index) =>
-          <circle key={index} cx={dot.x} cy={dot.y} r={dot.r} fill={paint.dots.color} opacity={+(dot.o * paint.dots.opacity).toFixed(2)} />)}
-        {paint.frame?.map((line) =>
-          <rect key={line.inset} x={line.inset} y={line.inset} width={CARD_WIDTH - 2 * line.inset} height={CARD_HEIGHT - 2 * line.inset} rx={Math.max(8, 36 - line.inset / 2)}
-            fill="none" stroke={line.color} strokeWidth={line.width} strokeDasharray={line.dash} strokeLinecap="round" />)}
-        <SceneArt treatment={design.treatment} id={id} />
-      </g>
-
-      <g data-postcard-layer="photo" aria-hidden={editor ? 'true' : undefined}>
-        <rect x={PHOTO.x - 16} y={PHOTO.y - 16} width={PHOTO.width + 32} height={PHOTO.height + 32} rx={PHOTO.radius + 12}
-          fill={paint.mat} stroke={paint.matLine} strokeWidth="2" filter={`url(#${id('soft-shadow')})`} />
-        <image href={imageHref} x={PHOTO.x} y={PHOTO.y} width={PHOTO.width} height={PHOTO.height} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id('photo-clip')})`} />
-        <rect x={PHOTO.x} y={PHOTO.y} width={PHOTO.width} height={PHOTO.height} rx={PHOTO.radius} fill="none" stroke={paint.photoLine} strokeOpacity="0.7" strokeWidth="3" />
-      </g>
+      {pictures && <>
+        <image data-postcard-layer="background" href={pictures.background} width={CARD_WIDTH} height={CARD_HEIGHT} preserveAspectRatio="none" aria-hidden="true" />
+        <image data-postcard-layer="subject" href={pictures.subject} {...SUBJECT} preserveAspectRatio="none" aria-hidden="true" />
+      </>}
+      <PostcardFrame frame={design.frame} color={paint.frame} />
+      {/* Under the message and stickers, and left out entirely where they would touch it. */}
+      {signatureVisible(design) && <g data-postcard-layer="signature" fill={paint.signature} fontFamily={MESSAGE_FONT_FAMILY} textAnchor="middle" letterSpacing={SIGNATURE_SPACING} aria-hidden={editor ? 'true' : undefined}>
+        {SIGNATURE_LINES.map((line, index) =>
+          <text key={line} x={CARD_WIDTH / 2} y={SIGNATURE_BASELINES[index]} fontSize={SIGNATURE_FONT_SIZES[index]} fontStyle={index === 0 ? 'italic' : undefined}>{line}</text>)}
+        {[1, -1].map((side) => <g key={side} stroke={paint.frame} fill={paint.frame}
+          transform={`translate(${CARD_WIDTH / 2 - side * (SIGNATURE_BOX.width / 2 + 4)} ${SIGNATURE_BASELINES[0] - 3}) scale(${side} 1)`}>{signatureSprig}</g>)}
+      </g>}
 
       {editor && hasMessage
         ? <g data-postcard-layer="message" role="button" tabIndex={0} aria-label={editor.messageLabel} aria-pressed={messageSelected}
@@ -249,21 +257,19 @@ export function PostcardCard({ design, imageHref, idPrefix, label, editor }: Pos
             width={messageHit.width + 20} height={messageHit.height + 20} rx="40" fill={`url(#${id('selection-glow')})`} />}
           <FocusRing>
             <rect {...messageHit} rx="22" fill="none" stroke="#ffffff" strokeWidth="10" />
-            <rect {...messageHit} rx="22" fill="none" stroke="#2563eb" strokeWidth="5" />
+            <rect {...messageHit} rx="22" fill="none" stroke="#4f6b3d" strokeWidth="5" />
           </FocusRing>
           <rect data-editor-only="" {...messageHit} rx="22" fill="transparent" />
           {messageText}
         </g>
         : <g data-postcard-layer="message" data-message-x={hasMessage ? message.x : undefined} data-message-y={hasMessage ? message.y : undefined}>{hasMessage && messageText}</g>}
-      <text data-postcard-layer="footer" x={CARD_WIDTH / 2} y={FOOTER_Y} fill={paint.footer} fontFamily='system-ui, -apple-system, "Segoe UI", sans-serif'
-        fontSize="22" letterSpacing="6" textAnchor="middle" aria-hidden={editor ? 'true' : undefined}>MUSIC TREE</text>
 
       <g data-postcard-layer="decorations">
         {design.decorations.map((decoration, index) => {
           const selected = editor?.selectedId === decoration.id
           const glyph = <g transform={`translate(${decoration.x - half} ${decoration.y - half}) scale(${scale})`}>
-            {editor && <circle data-editor-only="" cx="50" cy="50" r="52" fill="transparent" />}
-            <g fill={DECORATION_COLORS[decoration.kind]} stroke="#ffffff" strokeWidth="7" paintOrder="stroke" filter={`url(#${id('sticker-shadow')})`}>
+            {editor && <circle data-editor-only="" cx="50" cy="50" r={+(HIT_RADIUS / scale).toFixed(1)} fill="transparent" />}
+            <g fill={DECORATION_COLORS[decoration.kind]} stroke="#ffffff" strokeWidth="4" paintOrder="stroke">
               <Glyph kind={decoration.kind} />
             </g>
           </g>
@@ -273,10 +279,10 @@ export function PostcardCard({ design, imageHref, idPrefix, label, editor }: Pos
             onPointerDown={(event) => editor.onDecorationPointerDown(decoration.id, event)}
             onKeyDown={(event) => editor.onDecorationKeyDown(decoration.id, event)}
             onFocus={() => editor.onDecorationFocus(decoration.id)}>
-            {selected && <circle data-editor-only="" className="postcard-selection-glow" cx={decoration.x} cy={decoration.y} r={half + 26} fill={`url(#${id('selection-glow')})`} />}
+            {selected && <circle data-editor-only="" className="postcard-selection-glow" cx={decoration.x} cy={decoration.y} r={half + 34} fill={`url(#${id('selection-glow')})`} />}
             <FocusRing>
               <circle cx={decoration.x} cy={decoration.y} r={half + 10} fill="none" stroke="#ffffff" strokeWidth="10" />
-              <circle cx={decoration.x} cy={decoration.y} r={half + 10} fill="none" stroke="#2563eb" strokeWidth="5" />
+              <circle cx={decoration.x} cy={decoration.y} r={half + 10} fill="none" stroke="#4f6b3d" strokeWidth="5" />
             </FocusRing>
             {glyph}
           </g>

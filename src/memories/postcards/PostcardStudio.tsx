@@ -1,25 +1,26 @@
-// MT-E1.1 Postcard Studio: a temporary, memory-only card editor.
+// The Postcard Studio: a temporary, memory-only card editor.
 //
 // Opening the studio captures the child's actual Music Tree once through the
-// accepted E0 hook. That frozen capture is the card's only source: editing,
-// previewing and retrying never read the repository again, so later practice
-// cannot change an open card. The design lives in this component's state and
-// is discarded when it unmounts. Nothing is stored or sent. MT-E1.2: on the
-// finished-card preview the user can deliberately save that exact composed PNG
-// as a local picture (postcardExport.ts); Music Tree keeps no copy.
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+// accepted E0 hook. That frozen capture is the card's only source: editing and
+// exporting never read the repository again, so later practice cannot change
+// an open card. The design lives in this component's state and is discarded
+// when it unmounts. The live card is the preview: after every change the same
+// card is composed as a PNG in the background, so one tap shares or downloads
+// exactly what is shown (postcardExport.ts). Music Tree keeps no copy.
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { formatMessage, LANG_ATTRIBUTE, MESSAGES, type Locale, type Messages } from '../../i18n/messages'
 import { TreeSnapshotCancelledError } from '../snapshotImage'
-import { useTreeMemoryCapture, type TreeMemoryCapture } from '../treeMemoryCapture'
-import { assertSnapshotContextEligible, describeTreeSnapshot, type TreeSnapshotContext } from '../treeSnapshot'
-import { composePostcardPng } from './composePostcard'
-import { DecorationIcon, MESSAGE_SELECTION, PostcardCard } from './PostcardCard'
-import { browserSavePlatform, detectSaveRoutes, downloadPostcard, openSystemSaveMenu, postcardFile, postcardFileName, type SaveRoutes } from './postcardExport'
+import { useTreeMemoryCapture } from '../treeMemoryCapture'
+import { assertSnapshotContextEligible, describeTreeSnapshot, type TreeSnapshot, type TreeSnapshotContext } from '../treeSnapshot'
+import { composePostcardPng, treeFor, type PostcardTree } from './composePostcard'
+import { DecorationIcon, MESSAGE_SELECTION, PostcardCard, PostcardFrame } from './PostcardCard'
+import { browserSavePlatform, detectSaveRoute, downloadPostcard, openSystemMenu, postcardFile, postcardFileName } from './postcardExport'
 import {
-  CARD_HEIGHT, CARD_WIDTH, DECORATION_KINDS, designReducer, displayMessage, INITIAL_DESIGN, isDesignChanged, MAX_DECORATIONS,
-  MESSAGE_MAX_LENGTH, MOVE_STEP, MOVE_STEP_LARGE, TREATMENT_PAINT, TREATMENTS, type DecorationKind, type TreatmentId,
+  CARD_HEIGHT, CARD_WIDTH, DECORATION_KINDS, designReducer, displayMessage, FRAMES, INITIAL_DESIGN, isDesignChanged, MAX_DECORATIONS,
+  MOVE_STEP, MOVE_STEP_LARGE, SCENE_COLLECTIONS, SCENE_PAINT, SCENES, signatureVisible, type DecorationKind, type FrameId, type PostcardDesign, type SceneCollectionId, type SceneId,
 } from './postcardDesign'
 import { usePostcardEnvironment } from './postcardEnvironment'
+import { SCENE_IMAGES } from './postcardScenes'
 import './postcardStudio.css'
 
 /** Supplied by trusted entry code (CloudApp or GuestApp), never derived from profile data. */
@@ -59,15 +60,23 @@ export function PostcardEntry({ context, locale }: PostcardAccess) {
   </>
 }
 
-type Source = { capture: TreeMemoryCapture; url: string }
-type Preview = { status: 'rendering' } | { status: 'ready'; url: string; png: Blob } | { status: 'failed' }
-/** What the save row truthfully knows; never "saved to Photos". */
-type SaveState =
-  | { status: 'idle' } | { status: 'menu-open' } | { status: 'menu-closed' } | { status: 'cancelled' } | { status: 'failed' }
-  | { status: 'download-started'; fileName: string }
-const SAVE_IDLE: SaveState = { status: 'idle' }
+type Source = { snapshot: TreeSnapshot; tree: PostcardTree; urls: { plain: string; winter: string } }
+/** The exported picture of one exact design. After a change it is simply not the current one any more. */
+type Exported = { design: PostcardDesign; attempt: number; result: { png: Blob; url: string } | null }
+type Notice = { text: string; alert?: boolean }
+const TABS = ['scene', 'frame', 'decor', 'text'] as const
+type Tab = typeof TABS[number]
+
+/** The card is composed once it has been left unchanged for this long. */
+export const COMPOSE_DELAY_MS = 300
+/** How much of the next thumbnail stays visible beside a scene scrolled into view (px). */
+const SCENE_PEEK = 24
 /** A second Download click within this time is ignored (accidental double click). */
 export const DOWNLOAD_GUARD_MS = 1500
+const NOTICE_MS = 3500
+const ALERT_MS = 9000
+/** With the message field focused, less visible height than this means an on-screen keyboard. */
+const KEYBOARD_HEIGHT = 520
 
 const decorationName = (t: Messages, kind: DecorationKind) => ({
   star: t.postcardDecorationStar, note: t.postcardDecorationNote, notes: t.postcardDecorationNotes, ribbon: t.postcardDecorationRibbon,
@@ -76,89 +85,117 @@ const decorationName = (t: Messages, kind: DecorationKind) => ({
 })[kind]
 // Language-neutral formats, so they are not locale messages.
 const decorationLabel = (t: Messages, kind: DecorationKind, index: number) => `${decorationName(t, kind)} ${index + 1}`
-const treatmentName = (t: Messages, treatment: TreatmentId) => ({
-  frost: t.postcardTreatmentFrost, night: t.postcardTreatmentNight, cabin: t.postcardTreatmentCabin,
-  christmas: t.postcardTreatmentChristmas, ice: t.postcardTreatmentIce, garden: t.postcardTreatmentGarden,
-})[treatment]
-
-const saveMessage = (t: Messages, save: SaveState, routes: SaveRoutes) => {
-  switch (save.status) {
-    case 'download-started': return formatMessage(routes.touch ? t.postcardSaveDownloadedTouch : t.postcardSaveDownloaded, { file: save.fileName })
-    case 'menu-open': return t.postcardSaveMenuOpen
-    case 'menu-closed': return t.postcardSaveMenuClosed
-    case 'cancelled': return t.postcardSaveCancelled
-    default: return ''
-  }
-}
+const sceneName = (t: Messages, scene: SceneId) => ({
+  spring: t.postcardSceneSpring, summer: t.postcardSceneSummer, autumn: t.postcardSceneAutumn, winter: t.postcardSceneWinter,
+  night: t.postcardSceneNight, christmas: t.postcardSceneChristmas, ice: t.postcardSceneIce, garden: t.postcardSceneGarden,
+  lavender: t.postcardSceneLavender, enchanted: t.postcardSceneEnchanted, sunset: t.postcardSceneSunset, celestial: t.postcardSceneCelestial,
+})[scene]
+const collectionName = (t: Messages, collection: SceneCollectionId) => ({ natural: t.postcardCollectionNatural, magical: t.postcardCollectionMagical })[collection]
+const frameName = (t: Messages, frame: FrameId) => ({ leaves: t.postcardFrameLeaves, line: t.postcardFrameLine, blossoms: t.postcardFrameBlossoms, none: t.postcardFrameNone })[frame]
+const tabName = (t: Messages, tab: Tab) => ({ scene: t.postcardTabScene, frame: t.postcardTabFrame, decor: t.postcardTabDecor, text: t.postcardTabText })[tab]
 
 type PostcardStudioProps = PostcardAccess & { onClose: () => void }
 
 export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps) {
   const t = MESSAGES[locale]
   const environment = usePostcardEnvironment()
-  const capture = useTreeMemoryCapture(context, { imageEnvironment: environment.captureImage })
+  const capture = useTreeMemoryCapture(context, { imageEnvironment: environment.captureImage, subject: true })
   const idBase = useId().replace(/[^a-zA-Z0-9-]/g, '')
   const titleId = `${idBase}-postcard-title`
   const [source, setSource] = useState<Source | null>(null)
   const [captureFailed, setCaptureFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const [captureAttempt, setCaptureAttempt] = useState(0)
   const [design, dispatch] = useReducer(designReducer, INITIAL_DESIGN)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [preview, setPreview] = useState<Preview | null>(null)
+  const [tab, setTab] = useState<Tab>('scene')
+  const [exported, setExported] = useState<Exported | null>(null)
+  const [exportAttempt, setExportAttempt] = useState(0)
   const [announcement, setAnnouncement] = useState('')
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [downloadGuard, setDownloadGuard] = useState(false)
+  const platform = useMemo(() => (environment.savePlatform ?? browserSavePlatform)(), [environment])
+  const [route, setRoute] = useState(() => detectSaveRoute(platform))
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
-  const previewButtonRef = useRef<HTMLButtonElement>(null)
-  const backButtonRef = useRef<HTMLButtonElement>(null)
+  const scenesRef = useRef<HTMLDivElement>(null)
   const addButtonRefs = useRef<Partial<Record<DecorationKind, HTMLButtonElement | null>>>({})
-  const previewRequest = useRef<AbortController | null>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const [save, setSave] = useState<SaveState>(SAVE_IDLE)
-  const [downloadGuard, setDownloadGuard] = useState(false)
-  const saveToken = useRef(0)
-  const guardTimer = useRef<number | undefined>(undefined)
-  const platform = useMemo(() => (environment.savePlatform ?? browserSavePlatform)(), [environment])
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+  const mounted = useRef(true)
   /** The dragged decoration, or the message with the grab point's offset from its centre. */
   const drag = useRef<{ id: string; pointerId: number; offsetX: number; offsetY: number } | null>(null)
   const focusAfterRender = useRef<string | null>(null)
+
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
 
   // One capture per opening (and per deliberate retry). The E0 hook cancels it
   // when the context or provider goes away; a late result is ignored here.
   useEffect(() => {
     let live = true
-    capture().then((result) => {
+    capture().then(({ snapshot, png, winterPng = png }) => {
       if (!live) return
-      setSource({ capture: result, url: URL.createObjectURL(result.png) })
+      setSource({ snapshot, tree: { plain: png, winter: winterPng }, urls: { plain: URL.createObjectURL(png), winter: URL.createObjectURL(winterPng) } })
     }, (error: unknown) => {
       if (!live || error instanceof TreeSnapshotCancelledError) return
       setCaptureFailed(true)
     })
     return () => { live = false }
-  }, [capture, attempt])
+  }, [capture, captureAttempt])
   useEffect(() => {
     if (!source) return
-    const { url } = source
-    return () => URL.revokeObjectURL(url)
+    // The other scenes appear at once when they are chosen.
+    for (const scene of SCENES) new Image().src = SCENE_IMAGES[scene].full
+    return () => { URL.revokeObjectURL(source.urls.plain); URL.revokeObjectURL(source.urls.winter) }
   }, [source])
 
-  // A preview URL is revoked when it is replaced, on Back to editing and on unmount.
+  // The export follows the live card: composed in the background shortly after
+  // each change, so sharing starts directly from the tap (browsers require it).
   useEffect(() => {
-    if (preview?.status !== 'ready') return
-    const { url } = preview
-    return () => URL.revokeObjectURL(url)
-  }, [preview])
-  // Unmount cancels a composition in flight; it can then deliver nothing.
-  useEffect(() => () => { previewRequest.current?.abort(); previewRequest.current = null }, [])
-  // Unmount also drops a pending system-menu result and the download guard timer.
-  useEffect(() => () => { saveToken.current++; window.clearTimeout(guardTimer.current) }, [])
-  /** Forget every save result of the previous preview. */
-  const resetSave = () => {
-    saveToken.current++
-    window.clearTimeout(guardTimer.current)
-    setDownloadGuard(false)
-    setSave(SAVE_IDLE)
-  }
+    if (!source) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      composePostcardPng(design, source.tree, { signal: controller.signal, environment }).then((png) => {
+        if (!controller.signal.aborted) setExported({ design, attempt: exportAttempt, result: { png, url: URL.createObjectURL(png) } })
+      }, () => {
+        if (!controller.signal.aborted) setExported({ design, attempt: exportAttempt, result: null })
+      })
+    }, COMPOSE_DELAY_MS)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [source, design, environment, exportAttempt])
+  useEffect(() => {
+    const url = exported?.result?.url
+    if (url) return () => URL.revokeObjectURL(url)
+  }, [exported])
+  const current = exported?.design === design && exported.attempt === exportAttempt ? exported : null
+  const ready = current?.result ?? null
+  const exportFailed = current !== null && ready === null
+
+  // On phones the scenes are one row to swipe, on low screens one row per collection: keep the chosen one in view.
+  const loaded = source !== null
+  useLayoutEffect(() => {
+    const chosen = scenesRef.current?.querySelector('input:checked')?.parentElement
+    for (const row of chosen ? [chosen.parentElement, scenesRef.current] : []) {
+      if (!row || row.scrollWidth <= row.clientWidth) continue
+      const view = row.getBoundingClientRect()
+      const item = chosen!.getBoundingClientRect()
+      if (item.left < view.left) row.scrollLeft -= view.left - item.left + SCENE_PEEK
+      else if (item.right > view.right) row.scrollLeft += item.right - view.right + SCENE_PEEK
+    }
+  }, [tab, design.scene, loaded])
+
+  // Short notices leave by themselves; nothing stays on the card.
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), notice.alert ? ALERT_MS : NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    if (!downloadGuard) return
+    const timer = window.setTimeout(() => setDownloadGuard(false), DOWNLOAD_GUARD_MS)
+    return () => window.clearTimeout(timer)
+  }, [downloadGuard])
 
   const latest = useRef({ design, onClose, t })
   useLayoutEffect(() => { latest.current = { design, onClose, t } })
@@ -191,7 +228,7 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       }
       if (event.key !== 'Tab') return
       const controls = Array.from(dialog.querySelectorAll<HTMLElement | SVGElement>('button:not([disabled]), input:not([disabled]), [tabindex="0"]'))
-        .filter((element) => !(element instanceof HTMLInputElement && element.type === 'radio' && !element.checked))
+        .filter((element) => element.tabIndex >= 0 && !(element instanceof HTMLInputElement && element.type === 'radio' && !element.checked))
       if (controls.length === 0) return
       const first = controls[0]
       const last = controls[controls.length - 1]
@@ -208,87 +245,82 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     }
   }, [requestClose])
 
-  // Focus a decoration (or the first Add button) after the list changed.
+  // Keeps the studio inside the visible part of the screen: an on-screen
+  // keyboard shrinks the visual viewport (and iOS also scrolls it), not the page.
+  useEffect(() => {
+    const dialog = dialogRef.current
+    const viewport = window.visualViewport
+    if (!dialog || !viewport) return
+    const update = () => {
+      // While the page is pinch-zoomed, the viewport is a detail of it: keep the normal size.
+      const zoomed = viewport.scale > 1.01
+      const height = zoomed ? window.innerHeight : viewport.height
+      dialog.style.setProperty('--studio-height', `${Math.round(height)}px`)
+      dialog.style.setProperty('--studio-top', `${Math.round(zoomed ? 0 : viewport.offsetTop)}px`)
+      const typing = document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'text'
+      if (typing && height < KEYBOARD_HEIGHT) dialog.dataset.keyboard = 'open'
+      else delete dialog.dataset.keyboard
+    }
+    update()
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+    }
+  }, [])
+
+  // Focus a decoration (or the first Add button) after one was removed.
   useEffect(() => {
     const target = focusAfterRender.current
     if (target === null) return
     focusAfterRender.current = null
     const decoration = target ? svgRef.current?.querySelector<SVGGElement>(`[data-decoration-id="${target}"]`) : null
-    if (decoration) { decoration.focus(); return }
-    const firstAdd = DECORATION_KINDS.map((kind) => addButtonRefs.current[kind]).find((button) => button && !button.disabled)
-    ;(firstAdd ?? previewButtonRef.current)?.focus()
+    ;(decoration ?? addButtonRefs.current[DECORATION_KINDS[0]])?.focus()
   })
 
-  const retryCapture = () => { setCaptureFailed(false); setAttempt((value) => value + 1) }
-
-  const startPreview = () => {
-    if (!source) return
-    previewRequest.current?.abort()
-    resetSave()
-    const controller = new AbortController()
-    previewRequest.current = controller
-    setPreview({ status: 'rendering' })
-    composePostcardPng(design, source.capture.png, { signal: controller.signal, environment }).then((png) => {
-      if (controller.signal.aborted || previewRequest.current !== controller) return
-      previewRequest.current = null
-      setPreview({ status: 'ready', url: URL.createObjectURL(png), png })
-    }, () => {
-      if (controller.signal.aborted || previewRequest.current !== controller) return
-      previewRequest.current = null
-      setPreview({ status: 'failed' })
-    })
-  }
-  const backToEditing = () => {
-    previewRequest.current?.abort()
-    previewRequest.current = null
-    resetSave()
-    setPreview(null)
-  }
-
-  // Save routes for the finished card (MT-E1.2), decided once per ready preview.
-  const ready = preview?.status === 'ready' ? preview : null
-  const routes = useMemo<SaveRoutes>(() => {
-    if (!ready) return { photosMenu: false, touch: false }
-    try { return detectSaveRoutes(postcardFile(ready.png, postcardFileName()), platform) } catch { return { photosMenu: false, touch: platform.coarsePointer } }
-  }, [ready, platform])
-  const menuOpen = save.status === 'menu-open'
-  const downloadCard = () => {
+  const shareOrDownload = () => {
+    if (menuOpen || downloadGuard) return
+    if (exportFailed) { setExportAttempt((value) => value + 1); return }
     const panel = panelRef.current
-    if (!ready || !panel || menuOpen || downloadGuard) return
+    if (!ready || !panel) return
     const fileName = postcardFileName()
-    saveToken.current++
-    try {
-      downloadPostcard(ready.url, fileName, panel)
-    } catch {
-      setSave({ status: 'failed' })
+    if (route === 'download') {
+      try { downloadPostcard(ready.url, fileName, panel) } catch { setNotice({ text: t.postcardDownloadFailed, alert: true }); return }
+      setDownloadGuard(true)
+      setNotice({ text: t.postcardDownloadStarted })
       return
     }
-    setSave({ status: 'download-started', fileName })
-    setDownloadGuard(true)
-    window.clearTimeout(guardTimer.current)
-    guardTimer.current = window.setTimeout(() => setDownloadGuard(false), DOWNLOAD_GUARD_MS)
-  }
-  const saveToPhotos = () => {
-    if (!ready || !routes.photosMenu || menuOpen) return
-    const token = ++saveToken.current
-    let file: File
-    try { file = postcardFile(ready.png, postcardFileName()) } catch { setSave({ status: 'failed' }); return }
-    setSave({ status: 'menu-open' })
-    // Requested synchronously inside this click (the system needs the gesture).
-    openSystemSaveMenu(file, platform).then((result) => {
-      if (token !== saveToken.current) return
-      setSave({ status: result === 'closed' ? 'menu-closed' : 'cancelled' })
+    setNotice(null)
+    setMenuOpen(true)
+    // Requested synchronously inside this tap (the system needs the gesture).
+    // A closed menu says nothing about what was chosen, so nothing is claimed.
+    openSystemMenu(postcardFile(ready.png, fileName), platform).then(() => {
+      if (mounted.current) setMenuOpen(false)
     }, () => {
-      if (token !== saveToken.current) return
-      setSave({ status: 'failed' })
+      if (!mounted.current) return
+      setMenuOpen(false)
+      setRoute('download')
+      setNotice({ text: t.postcardShareFailed, alert: true })
     })
   }
-  const wasPreviewing = useRef(false)
-  useEffect(() => {
-    if (preview && !wasPreviewing.current) backButtonRef.current?.focus()
-    else if (!preview && wasPreviewing.current) previewButtonRef.current?.focus()
-    wasPreviewing.current = preview !== null
-  }, [preview])
+
+  /** Picking something on the card also opens its controls. */
+  const select = (id: string) => { setSelectedId(id); setTab(id === MESSAGE_SELECTION ? 'text' : 'decor') }
+  const openTab = (next: Tab) => {
+    setTab(next)
+    // A selection belongs to its own tab, so a tap on the card moves nothing unexpectedly.
+    if (next !== (selectedId === MESSAGE_SELECTION ? 'text' : 'decor')) setSelectedId(null)
+  }
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const index = TABS.indexOf(tab)
+    const targets: Record<string, Tab> = { ArrowRight: TABS[(index + 1) % TABS.length], ArrowLeft: TABS[(index + TABS.length - 1) % TABS.length], Home: TABS[0], End: TABS[TABS.length - 1] }
+    const next = targets[event.key]
+    if (!next) return
+    event.preventDefault()
+    openTab(next)
+    tabRefs.current[next]?.focus()
+  }
 
   const add = (kind: DecorationKind) => {
     if (design.decorations.length >= MAX_DECORATIONS) return
@@ -352,7 +384,7 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
     onDecorationPointerDown: (id: string, event: PointerEvent<SVGGElement>) => {
       event.stopPropagation()
       event.preventDefault()
-      setSelectedId(id)
+      select(id)
       event.currentTarget.focus()
       drag.current = { id, pointerId: event.pointerId, offsetX: 0, offsetY: 0 }
       svgRef.current?.setPointerCapture?.(event.pointerId)
@@ -362,21 +394,21 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
       if (moves[event.key]) {
         event.preventDefault()
-        setSelectedId(id)
+        select(id)
         dispatch({ type: 'nudge', id, dx: moves[event.key][0], dy: moves[event.key][1] })
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         remove(id)
       } else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        setSelectedId(id)
+        select(id)
       }
     },
-    onDecorationFocus: (id: string) => setSelectedId(id),
+    onDecorationFocus: (id: string) => select(id),
     onMessagePointerDown: (event: PointerEvent<SVGGElement>) => {
       event.stopPropagation()
       event.preventDefault()
-      setSelectedId(MESSAGE_SELECTION)
+      select(MESSAGE_SELECTION)
       event.currentTarget.focus()
       // The message keeps its offset from the finger, so it does not jump.
       const point = toCard(event.clientX, event.clientY)
@@ -389,94 +421,68 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
       if (moves[event.key]) {
         event.preventDefault()
-        setSelectedId(MESSAGE_SELECTION)
+        select(MESSAGE_SELECTION)
         dispatch({ type: 'messageNudge', dx: moves[event.key][0], dy: moves[event.key][1] })
       } else if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
-        setSelectedId(MESSAGE_SELECTION)
+        select(MESSAGE_SELECTION)
       }
     },
-    onMessageFocus: () => setSelectedId(MESSAGE_SELECTION),
+    onMessageFocus: () => select(MESSAGE_SELECTION),
   }
 
   const selected = design.decorations.find((item) => item.id === selectedId) ?? null
-  const selectedIndex = selected ? design.decorations.indexOf(selected) : -1
   const full = design.decorations.length >= MAX_DECORATIONS
-  const messageLength = Array.from(design.message).length
-  const cardLabel = source ? `${t.postcardCardLabel}: ${describeTreeSnapshot(source.capture.snapshot)}` : t.postcardCardLabel
-  const shownMessage = displayMessage(design.message)
+  const paint = SCENE_PAINT[design.scene]
+  const busy = !ready && !exportFailed
+  const tabId = (name: Tab) => `${idBase}-tab-${name}`
+  const panelId = `${idBase}-tabpanel`
+  const hintId = `${idBase}-share-hint`
 
-  let body
-  if (!source) {
-    body = captureFailed
-      ? <div className="postcard-state"><p role="alert">{t.postcardCaptureFailed}</p><button type="button" className="postcard-primary" onClick={retryCapture}>{t.postcardRetry}</button></div>
-      : <div className="postcard-state"><p role="status">{t.postcardCapturing}</p></div>
-  } else if (preview) {
-    body = <div className="postcard-preview">
-      <div className="postcard-preview-card">
-        {preview.status === 'rendering' && <p className="postcard-state" role="status">{t.postcardRendering}</p>}
-        {preview.status === 'failed' && <div className="postcard-state"><p role="alert">{t.postcardRenderFailed}</p>
-          <button type="button" className="postcard-primary" onClick={startPreview}>{t.postcardRetry}</button></div>}
-        {preview.status === 'ready' && <img className="postcard-preview-image" src={preview.url} width={CARD_WIDTH} height={CARD_HEIGHT}
-          alt={`${t.postcardPreviewAlt}. ${treatmentName(t, design.treatment)}.${shownMessage ? ` “${shownMessage}”` : ''} ${describeTreeSnapshot(source.capture.snapshot)}`} />}
-      </div>
-      {preview.status === 'ready' && <div className="postcard-save">
-        <div className="postcard-actions">
-          {routes.photosMenu && <button type="button" className="postcard-primary" aria-disabled={menuOpen || undefined} onClick={saveToPhotos}>{t.postcardSaveToPhotos}</button>}
-          <button type="button" className={routes.photosMenu ? undefined : 'postcard-primary'} aria-disabled={menuOpen || downloadGuard || undefined} onClick={downloadCard}>{t.postcardDownload}</button>
+  let controls: ReactNode
+  if (tab === 'scene') {
+    controls = <div ref={scenesRef} className="postcard-collections" role="radiogroup" aria-label={t.postcardTabScene}>
+      {(Object.keys(SCENE_COLLECTIONS) as SceneCollectionId[]).map((collection) => <div key={collection} className="postcard-collection" role="group" aria-labelledby={`${idBase}-${collection}`}>
+        <h3 id={`${idBase}-${collection}`}>{collectionName(t, collection)}</h3>
+        <div className="postcard-scenes">
+          {SCENE_COLLECTIONS[collection].map((scene) => <label key={scene} className="postcard-choice">
+            <input type="radio" name={`${idBase}-scene`} value={scene} checked={design.scene === scene} onChange={() => dispatch({ type: 'scene', scene })} />
+            <span className="postcard-thumb"><img src={SCENE_IMAGES[scene].thumb} alt="" width="168" height="168" draggable={false} /></span>
+            <span>{sceneName(t, scene)}</span>
+          </label>)}
         </div>
-        {routes.photosMenu && <p className="postcard-help">{t.postcardSavePhotosHint}</p>}
-        {routes.touch && <p className="postcard-help">{t.postcardSaveHoldHint}</p>}
-        {save.status === 'failed'
-          ? <p className="postcard-save-status" role="alert">{t.postcardSaveFailed}</p>
-          : <p className="postcard-save-status" role="status">{saveMessage(t, save, routes)}</p>}
-      </div>}
-      <div className="postcard-actions"><button ref={backButtonRef} type="button" onClick={backToEditing}>{t.postcardBackToEditing}</button></div>
+      </div>)}
+    </div>
+  } else if (tab === 'frame') {
+    controls = <div className="postcard-choices" role="radiogroup" aria-label={t.postcardTabFrame}>
+      {FRAMES.map((frame) => <label key={frame} className="postcard-choice">
+        <input type="radio" name={`${idBase}-frame`} value={frame} checked={design.frame === frame} onChange={() => dispatch({ type: 'frame', frame })} />
+        {/* The top-left part of the real frame, large enough to recognize. */}
+        <span className="postcard-thumb"><svg viewBox="0 0 250 350" aria-hidden="true" focusable="false" style={{ background: paint.paper }}><PostcardFrame frame={frame} color={paint.signature} /></svg></span>
+        <span>{frameName(t, frame)}</span>
+      </label>)}
+    </div>
+  } else if (tab === 'decor') {
+    controls = <div className="postcard-palette">
+      {/* Icons only; the name stays as the accessible name and the tooltip. */}
+      {DECORATION_KINDS.map((kind) => <button key={kind} ref={(element) => { addButtonRefs.current[kind] = element }} type="button" className="postcard-icon-button"
+        aria-disabled={full || undefined} onClick={() => add(kind)} aria-label={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })}
+        title={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })} data-kind={kind}>
+        <DecorationIcon kind={kind} />
+      </button>)}
+      <button type="button" className="postcard-icon-button" disabled={!selected} onClick={() => selected && remove(selected.id)} title={t.postcardRemoveSelected}
+        aria-label={selected ? formatMessage(t.postcardRemove, { name: decorationLabel(t, selected.kind, design.decorations.indexOf(selected)) }) : t.postcardRemoveSelected}>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7M10.3 10.5v5.5M13.7 10.5v5.5" /></svg>
+      </button>
     </div>
   } else {
-    body = <div className="postcard-editor">
-      <div className="postcard-card-frame">
-        <PostcardCard design={design} imageHref={source.url} idPrefix={`${idBase}-postcard-`} label={cardLabel} editor={editor} />
-      </div>
-      <div className="postcard-controls">
-        <fieldset className="postcard-group">
-          <legend>{t.postcardScenery}</legend>
-          <div className="postcard-treatments">
-            {TREATMENTS.map((treatment) => <label key={treatment} className="postcard-treatment" data-checked={design.treatment === treatment ? 'true' : undefined}>
-              <input type="radio" name={`${idBase}-treatment`} value={treatment} checked={design.treatment === treatment} onChange={() => dispatch({ type: 'treatment', treatment })} />
-              <span className="postcard-swatch" aria-hidden="true" style={{ background: `linear-gradient(160deg, ${TREATMENT_PAINT[treatment].background[0]}, ${TREATMENT_PAINT[treatment].background[1]})`, borderColor: TREATMENT_PAINT[treatment].matLine }} />
-              <span>{treatmentName(t, treatment)}</span>
-            </label>)}
-          </div>
-        </fieldset>
-        <fieldset className="postcard-group">
-          <legend>{t.postcardDecorations} <span className="postcard-count">{formatMessage(t.postcardDecorationsCount, { count: design.decorations.length, max: MAX_DECORATIONS })}</span></legend>
-          <div className="postcard-add-buttons">
-            {/* Icons only; the name stays as the accessible name and the tooltip. */}
-            {DECORATION_KINDS.map((kind) => <button key={kind} ref={(element) => { addButtonRefs.current[kind] = element }} type="button" className="postcard-add-button"
-              disabled={full} onClick={() => add(kind)} aria-label={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })}
-              title={formatMessage(t.postcardAdd, { name: decorationName(t, kind) })} data-kind={kind}>
-              <DecorationIcon kind={kind} />
-            </button>)}
-          </div>
-          {full && <p className="postcard-note">{formatMessage(t.postcardDecorationsFull, { max: MAX_DECORATIONS })}</p>}
-          {design.decorations.length > 0 && <p className="postcard-help">{t.postcardDecorationHelp}</p>}
-          {selected && <button type="button" className="postcard-remove-button" onClick={() => remove(selected.id)}>
-            {formatMessage(t.postcardRemove, { name: decorationLabel(t, selected.kind, selectedIndex) })}
-          </button>}
-        </fieldset>
-        <div className="postcard-group postcard-message">
-          <label htmlFor={`${idBase}-message`}>{t.postcardMessage}</label>
-          <input id={`${idBase}-message`} type="text" value={design.message} autoComplete="off" spellCheck
-            aria-describedby={`${idBase}-message-count`} onChange={(event) => changeMessage(event.target.value)} />
-          <span id={`${idBase}-message-count`} className="postcard-count">{`${messageLength}/${MESSAGE_MAX_LENGTH}`}</span>
-          {shownMessage && <p className="postcard-help">{t.postcardMessageMoveHelp}</p>}
-        </div>
-        <div className="postcard-actions">
-          <button ref={previewButtonRef} type="button" className="postcard-primary" onClick={startPreview}>{t.postcardPreview}</button>
-          <button type="button" onClick={startOver} disabled={!isDesignChanged(design)}>{t.postcardStartOver}</button>
-        </div>
-      </div>
+    controls = <div className="postcard-text">
+      <input type="text" value={design.message} autoComplete="off" spellCheck enterKeyHint="done" aria-label={t.postcardMessage} placeholder={t.postcardMessage}
+        onChange={(event) => changeMessage(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.currentTarget.blur() }} />
+      <label className="postcard-signature">
+        <input type="checkbox" checked={design.signature} onChange={(event) => dispatch({ type: 'signature', show: event.target.checked })} />
+        <span>{design.signature && !signatureVisible(design) ? t.postcardSignatureCovered : t.postcardSignatureShow}</span>
+      </label>
     </div>
   }
 
@@ -485,11 +491,38 @@ export function PostcardStudio({ context, locale, onClose }: PostcardStudioProps
       onCancel={(event) => event.preventDefault()}>
       <div className="postcard-studio-panel" ref={panelRef}>
         <header className="postcard-studio-header">
+          <button type="button" className="postcard-icon-button" onClick={requestClose} aria-label={t.postcardClose} title={t.postcardClose}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
           <h2 id={titleId} ref={headingRef} tabIndex={-1}>{t.postcardTitle}</h2>
-          <button type="button" className="postcard-close-button" onClick={requestClose}>{t.postcardClose}</button>
+          {source && <>
+            <button type="button" className="postcard-icon-button" onClick={startOver} disabled={!isDesignChanged(design)} aria-label={t.postcardStartOver} title={t.postcardStartOver}>
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5v5h5M5.6 10A7.5 7.5 0 1 1 4.8 14" /></svg>
+            </button>
+            <button type="button" className="postcard-primary" aria-disabled={busy || menuOpen || downloadGuard || undefined} aria-busy={busy || undefined}
+              aria-describedby={route === 'share' ? hintId : undefined} onClick={shareOrDownload}>{route === 'share' ? t.postcardShareSave : t.postcardDownload}</button>
+            {route === 'share' && <span id={hintId} hidden>{t.postcardShareHint}</span>}
+          </>}
         </header>
-        <p className="postcard-not-saved">{t.postcardNotSaved}</p>
-        {body}
+        {source
+          ? <>
+            <div className="postcard-stage">
+              <PostcardCard design={design} pictures={{ background: SCENE_IMAGES[design.scene].full, subject: treeFor(design, source.urls) }} idPrefix={`${idBase}-postcard-`}
+                label={`${t.postcardCardLabel}: ${sceneName(t, design.scene)}. ${describeTreeSnapshot(source.snapshot)}`} editor={editor} />
+            </div>
+            <div className="postcard-tabs" role="tablist" aria-label={t.postcardTabs}>
+              {TABS.map((name) => <button key={name} ref={(element) => { tabRefs.current[name] = element }} type="button" role="tab" id={tabId(name)} aria-controls={panelId}
+                aria-selected={tab === name} tabIndex={tab === name ? 0 : -1} onClick={() => openTab(name)} onKeyDown={onTabKeyDown}>{tabName(t, name)}</button>)}
+            </div>
+            <div className="postcard-controls" role="tabpanel" id={panelId} aria-labelledby={tabId(tab)}>{controls}</div>
+          </>
+          : captureFailed
+            ? <div className="postcard-state"><p role="alert">{t.postcardCaptureFailed}</p><button type="button" className="postcard-primary"
+              onClick={() => { setCaptureFailed(false); setCaptureAttempt((value) => value + 1) }}>{t.postcardRetry}</button></div>
+            : <div className="postcard-state"><p role="status">{t.postcardCapturing}</p></div>}
+        {exportFailed
+          ? <p className="postcard-notice" role="alert">{t.postcardRenderFailed}</p>
+          : notice && <p className="postcard-notice" role={notice.alert ? 'alert' : 'status'}>{notice.text}</p>}
         <p className="postcard-live" role="status" aria-live="polite">{announcement}</p>
       </div>
     </dialog>

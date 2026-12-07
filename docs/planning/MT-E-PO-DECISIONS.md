@@ -76,3 +76,14 @@ PO explicitly clarified: **wait for M1.3-R1 implementation acceptance**. Hold MT
 
 - The PO approved Claude's MT-E1.2 technical plan in chat on 2026-12-05, including offering the system save menu only on iPhone/iPad (Android and desktop use Download PNG), and a local headless Chrome evidence run with synthetic data.
 - Local postcard saving is implemented under `MUSIC-TREE-MT-E1-2-IMPL-001` and is **not accepted**; independent WORK review and PO acceptance are pending. Real-phone Photos/Gallery saving is unverified. Album, cloud/guest-local memories, backup/import, sharing and Time Capsule remain deferred; publication still needs the legal/privacy release gate and separate owner approval.
+
+## PO update: postcard sharing (2026-12-06)
+
+- The PO approved parent-assisted sharing through the device's own menu on every device that supports it, and a small, hideable Music Tree signature on the card. This supersedes the 2026-12-05 statements that sharing is not prioritized and that the system menu is iPhone/iPad only. No backend, storage or messaging integration. See [the approved scope](POSTCARD-SHARING-SCOPE.md). Implemented, **not accepted**; deployment needs separate approval.
+
+## PO update: postcard redesign (2026-12-07)
+
+- The PO approved the "Paper Garden" redesign: five watercolour scenes instead of the six sceneries, a one-screen editor with the tabs Scene, Frame, Decor and Text, and one Share & Save button (Download PNG where sharing is not supported). See [the approved scope](POSTCARD-REDESIGN-SCOPE.md). Implemented, **not accepted**; deployment needs separate approval.
+- Later the same day the PO approved keeping the magical sceneries beside the natural ones: two collections, Natural (Spring, Summer, Autumn, Winter; Winter is the default) and Magical (Starry Night, Christmas Glow, Ice Palace, Flower Garden). Frosty Morning and Cozy Cabin stay out. Implemented, **not accepted**.
+- The PO then approved four more magical scenes from their own artwork (Lavender Mist, Enchanted Winter, Pastel Sunset, Celestial Dreams), generated for Music Tree with ChatGPT, for use and publication; higher-resolution versions may replace them later. Implemented, **not accepted**.
+- On 2026-12-07 the PO **accepted** the redesign with all twelve scenes, postcard sharing and the demo button change, and approved committing and publishing them. The "not accepted" notes above are historical. The legal pages are not part of this release.

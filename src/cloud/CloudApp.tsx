@@ -24,9 +24,8 @@ function resolveAccountScope(userId: string): Resolution {
   return { scope, legacyPresent: hasLegacyData(base) }
 }
 
-// locale (M1.3-R1): only forwarded to App for the growth story entry, which
-// follows the tutorial flag (not guestMode). Resolution, CloudGate and sync
-// are unchanged; omitted, App renders exactly as before.
+// locale: only for the postcard studio. Resolution, CloudGate and sync never
+// depend on it. The growth story demo is offered on Welcome only.
 export default function CloudApp({ userId, locale }: { userId: string; locale?: Locale }) {
   const [resolution] = useState(() => resolveAccountScope(userId))
   // Cleared only by a remount (sign-out/sign-in or page reload).
@@ -41,7 +40,7 @@ export default function CloudApp({ userId, locale }: { userId: string; locale?: 
   return <RepositoryProvider storage={resolution.scope}>
     <CloudGate userId={userId} scope={resolution.scope} legacyPresent={resolution.legacyPresent}
       onOwnershipContradiction={() => setContradicted(true)}>
-      <App growthStoryLocale={locale && FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined} postcards={postcards} />
+      <App postcards={postcards} />
     </CloudGate>
   </RepositoryProvider>
 }

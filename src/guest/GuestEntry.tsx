@@ -139,7 +139,7 @@ export function GuestEntry({ locale, onLocaleChange, onShowLogin, onShowSignUp }
     {/* Closing unmounts the story, which discards its memory storage, clock
         and repository. Welcome and any preserved session stay mounted. */}
     {growthStoryOpen && tutorialEnabled && !showGuest && <Suspense key="growth-story" fallback={null}>
-      <GrowthStoryOverlay locale={locale} context="welcome" onClose={closeGrowthStory} />
+      <GrowthStoryOverlay locale={locale} onClose={closeGrowthStory} />
     </Suspense>}
   </>
 }

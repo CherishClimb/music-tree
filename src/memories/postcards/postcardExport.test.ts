@@ -3,7 +3,7 @@
 // and system menu, with synthetic bytes and browser doubles only.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  detectSaveRoutes, downloadPostcard, isAppleTouchDevice, openSystemSaveMenu, postcardFile, postcardFileName,
+  detectSaveRoute, downloadPostcard, isAppleTouchDevice, openSystemMenu, postcardFile, postcardFileName,
   PostcardSaveError, type SavePlatform,
 } from './postcardExport'
 
@@ -45,34 +45,38 @@ describe('file name and file', () => {
   })
 })
 
-describe('save routes', () => {
-  const file = () => postcardFile(png(), 'music-tree-postcard-2026-12-05.png')
+describe('save route', () => {
+  const android = (overrides: Partial<SavePlatform> = {}) => platformOf({ userAgent: ANDROID_UA, platform: 'Linux armv8l', maxTouchPoints: 5, coarsePointer: true, ...overrides })
 
-  it('offers the Photos menu only on an iPhone/iPad that can share this file', () => {
+  it('shares on phones and tablets whose browser can share a PNG file', () => {
     const phone = iphone()
-    expect(detectSaveRoutes(file(), phone)).toEqual({ photosMenu: true, touch: true })
+    expect(detectSaveRoute(phone)).toBe('share')
     const [[data]] = vi.mocked(phone.canShare!).mock.calls
+    expect(Object.keys(data)).toEqual(['files'])
     expect(data.files).toHaveLength(1)
     expect(data.files![0].type).toBe('image/png')
+    expect(data.files![0].name).toMatch(/\.png$/)
+    // Asking never opens the menu.
+    expect(phone.share).not.toHaveBeenCalled()
+    expect(detectSaveRoute(android())).toBe('share')
     // iPadOS in desktop mode reports a Mac with touch points.
-    expect(detectSaveRoutes(file(), platformOf({ userAgent: IPAD_DESKTOP_UA, platform: 'MacIntel', maxTouchPoints: 5, coarsePointer: true }))).toEqual({ photosMenu: true, touch: true })
+    expect(detectSaveRoute(platformOf({ userAgent: IPAD_DESKTOP_UA, platform: 'MacIntel', maxTouchPoints: 5 }))).toBe('share')
   })
 
-  it('falls back to the download when a capability check fails or throws', () => {
-    expect(detectSaveRoutes(file(), iphone({ canShare: vi.fn(() => false) }))).toEqual({ photosMenu: false, touch: true })
-    expect(detectSaveRoutes(file(), iphone({ canShare: undefined }))).toEqual({ photosMenu: false, touch: true })
-    expect(detectSaveRoutes(file(), iphone({ share: undefined }))).toEqual({ photosMenu: false, touch: true })
-    expect(detectSaveRoutes(file(), iphone({ canShare: vi.fn(() => { throw new TypeError('no') }) }))).toEqual({ photosMenu: false, touch: true })
+  it('downloads when a capability is missing, refuses or throws', () => {
+    for (const device of [iphone, android]) {
+      expect(detectSaveRoute(device({ canShare: vi.fn(() => false) }))).toBe('download')
+      expect(detectSaveRoute(device({ canShare: undefined }))).toBe('download')
+      expect(detectSaveRoute(device({ share: undefined }))).toBe('download')
+      expect(detectSaveRoute(device({ canShare: vi.fn(() => { throw new TypeError('no') }) }))).toBe('download')
+    }
   })
 
-  it('uses the download on Android, desktops and Macs without touch, even where sharing exists', () => {
-    const android = platformOf({ userAgent: ANDROID_UA, platform: 'Linux armv8l', maxTouchPoints: 5, coarsePointer: true })
-    expect(detectSaveRoutes(file(), android)).toEqual({ photosMenu: false, touch: true })
-    expect(android.canShare).not.toHaveBeenCalled()
-    expect(detectSaveRoutes(file(), platformOf({}))).toEqual({ photosMenu: false, touch: false })
+  it('downloads on computers, even when their browser can share', () => {
+    expect(detectSaveRoute(platformOf({}))).toBe('download')
     const mac = platformOf({ userAgent: IPAD_DESKTOP_UA, platform: 'MacIntel', maxTouchPoints: 0 })
     expect(isAppleTouchDevice(mac)).toBe(false)
-    expect(detectSaveRoutes(file(), mac)).toEqual({ photosMenu: false, touch: false })
+    expect(detectSaveRoute(mac)).toBe('download')
   })
 })
 
@@ -102,7 +106,7 @@ describe('system menu', () => {
   it('requests the menu synchronously with exactly the postcard file', async () => {
     const phone = iphone()
     const file = postcardFile(png(), 'music-tree-postcard-2026-12-05.png')
-    const pending = openSystemSaveMenu(file, phone)
+    const pending = openSystemMenu(file, phone)
     // Called before the first await, inside the user's click.
     expect(phone.share).toHaveBeenCalledTimes(1)
     expect(await pending).toBe('closed')
@@ -114,13 +118,13 @@ describe('system menu', () => {
 
   it('reports a dismissed menu as cancelled, not as saved', async () => {
     const phone = iphone({ share: vi.fn(() => Promise.reject(new DOMException('dismissed', 'AbortError'))) })
-    expect(await openSystemSaveMenu(postcardFile(png(), 'a.png'), phone)).toBe('cancelled')
+    expect(await openSystemMenu(postcardFile(png(), 'a.png'), phone)).toBe('cancelled')
   })
 
   it('rejects on any other failure, including a missing menu', async () => {
     const file = postcardFile(png(), 'a.png')
-    await expect(openSystemSaveMenu(file, iphone({ share: vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))) }))).rejects.toBeInstanceOf(PostcardSaveError)
-    await expect(openSystemSaveMenu(file, iphone({ share: vi.fn(() => { throw new TypeError('sync') }) }))).rejects.toBeInstanceOf(PostcardSaveError)
-    await expect(openSystemSaveMenu(file, iphone({ share: undefined }))).rejects.toBeInstanceOf(PostcardSaveError)
+    await expect(openSystemMenu(file, iphone({ share: vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))) }))).rejects.toBeInstanceOf(PostcardSaveError)
+    await expect(openSystemMenu(file, iphone({ share: vi.fn(() => { throw new TypeError('sync') }) }))).rejects.toBeInstanceOf(PostcardSaveError)
+    await expect(openSystemMenu(file, iphone({ share: undefined }))).rejects.toBeInstanceOf(PostcardSaveError)
   })
 })

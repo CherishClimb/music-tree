@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// M1.3-R1 entries, preservation and isolation through the real entry chain
-// (plan §13: T1-T4, T12-T14, T15d, T17 and root StrictMode):
-// AuthenticatedApp -> AuthGate -> GuestEntry / CloudApp -> App -> overlay.
+// M1.3-R1 entry, preservation and isolation through the real entry chain
+// (plan §13: T1-T4, T12-T14, T15d, T17 and root StrictMode), since 2026-12-07
+// with the Welcome entry only: AuthenticatedApp -> AuthGate -> GuestEntry ->
+// overlay; the guest and account apps have no entry.
 // Only Supabase Auth, the cloud table adapter and browser storage are
 // synthetic in-memory doubles. No network, account or real data is used.
 // The isolation assertions of the retired M1.3 tutorial tests (V30, V33, V24,
@@ -10,12 +11,12 @@ import { StrictMode } from 'react'
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
-import { CloudConflictError, createCloudMusicTreeRepository, type CloudMusicTreeRepository } from '../data/cloudMusicTreeRepository'
+import { createCloudMusicTreeRepository, type CloudMusicTreeRepository } from '../data/cloudMusicTreeRepository'
 import { createLocalRepository, STORAGE_KEY, type LocalRepository } from '../data/localRepository'
 import { createCloudSync } from '../data/cloudSync'
 import { AuthenticatedApp } from '../auth/AuthenticatedApp'
 import { localCalendarDate } from '../domain/localCalendarDate'
-import { MESSAGES } from '../i18n/messages'
+import { LANG_ATTRIBUTE, MESSAGES, type Locale } from '../i18n/messages'
 import { PROBE_KEY } from '../storage/scopedStorage'
 import {
   ACCOUNT_A, ACCOUNT_B, createMemoryCloud, createRecordingStorage, guestPrefix,
@@ -93,6 +94,11 @@ const openSignedOut = (session: Session | null = null, strict = false) => {
 async function openGuest() {
   fireEvent.click(await screen.findByRole('button', { name: /^(Grow my Music Tree|Continue my tree)$/ }))
   return screen.findByRole('heading', APP_HEADING)
+}
+const HOME = { name: 'Back to Home' }
+async function goHome() {
+  fireEvent.click(screen.getByRole('button', HOME))
+  return screen.findByRole('heading', WELCOME_HEADING)
 }
 /** A signed-in account whose App has hydrated and finished its first sync. */
 async function openAccount(id = ACCOUNT_A, label: 'A' | 'B' = 'A') {
@@ -180,42 +186,38 @@ beforeEach(() => {
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/') })
 
-describe('T1 guest Parent, Child and Teacher entries', () => {
-  it.each(['Parent', 'Child', 'Teacher'] as const)('%s: the topbar control opens the story; Close returns to the same role with focus on the control', async (role) => {
+describe('T1/T2 no demo in the app views (PO decision, 2026-12-07)', () => {
+  const ROLES = ['Parent', 'Child', 'Teacher'] as const
+  function expectNoEntry(locale: Locale) {
+    for (const role of ROLES) {
+      fireEvent.click(screen.getByRole('button', { name: role }))
+      expect(screen.queryByRole('button', { name: MESSAGES[locale].growthStoryOpen })).toBeNull()
+      expect(document.body.textContent).not.toContain(MESSAGES[locale].growthStoryOpen)
+    }
+  }
+
+  it.each(['en', 'de', 'zh'] as const)('%s: offered on Welcome, gone in the Parent, Child and Teacher views of a guest, back on Home', async (locale) => {
     setup()
     openSignedOut()
-    await openGuest()
-    fireEvent.click(screen.getByRole('button', { name: role }))
-    const opener = screen.getByRole('button', STORY)
-    expect(opener.closest('header.topbar')).not.toBeNull()
-    expect(opener.getAttribute('lang')).toBe('en')
-    const dialog = await openStory(opener)
-    expect(within(dialog).getByRole('heading', STORY)).toBeTruthy()
-    expect(document.querySelector('.app-shell')!.closest('[inert]')).not.toBeNull()
-    fireEvent.click(storyButton(t.growthStoryClose))
-    expectStoryGone()
-    expect(screen.getByRole('button', { name: role }).className).toBe('pill active')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', STORY)))
+    fireEvent.change(await screen.findByLabelText('Language'), { target: { value: locale } })
+    const name = MESSAGES[locale].growthStoryOpen
+    expect(screen.getByRole('button', { name })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: MESSAGES[locale].continueTree }))
+    await screen.findByRole('heading', APP_HEADING)
+    expectNoEntry(locale)
+    fireEvent.click(screen.getByRole('button', { name: MESSAGES[locale].backToHome }))
+    const dialog = await openStory(await screen.findByRole('button', { name }))
+    expect(dialog.querySelector('.growth-story')!.getAttribute('lang')).toBe(LANG_ATTRIBUTE[locale])
   })
-})
 
-describe('T2 registered entries follow the tutorial flag, not guestMode', () => {
-  it.each(['Parent', 'Child', 'Teacher'] as const)('%s view of account A (guestMode off): open, Escape, focus returns', async (role) => {
-    env.flags.guestMode = false
+  it.each([true, false])('not in any view of a signed-in family (guestMode %s)', async (guestMode) => {
+    env.flags.guestMode = guestMode
     setup()
     await openAccount()
-    fireEvent.click(screen.getByRole('button', { name: role }))
-    const dialog = await openStory()
-    expect(within(dialog).getByRole('status').textContent).toBe(`Scene 1 of 7. ${t.growthStory1}`)
-    // The account's own data is never shown inside the story.
-    expect(dialog.textContent).not.toMatch(/SENTINEL-/)
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expectStoryGone()
-    expect(screen.getByRole('button', { name: role }).className).toBe('pill active')
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', STORY)))
+    expectNoEntry('en')
   })
 
-  it('the account control uses the entry locale chosen on Welcome', async () => {
+  it('not after signing in from a German Welcome', async () => {
     setup()
     openSignedOut()
     fireEvent.change(await screen.findByLabelText('Language'), { target: { value: 'de' } })
@@ -223,10 +225,7 @@ describe('T2 registered entries follow the tutorial flag, not guestMode', () => 
     await screen.findByLabelText('Email')
     await emit('SIGNED_IN', sessionFor(ACCOUNT_A))
     await waitFor(() => expect(document.body.innerHTML).toContain(sentinel('A', 'child')))
-    const opener = await screen.findByRole('button', { name: MESSAGES.de.growthStoryOpen })
-    expect(opener.getAttribute('lang')).toBe('de')
-    const dialog = await openStory(opener)
-    expect(dialog.querySelector('.growth-story')!.getAttribute('lang')).toBe('de')
+    expectNoEntry('de')
   })
 })
 
@@ -273,8 +272,8 @@ describe('T3 Welcome entry, including unavailable storage', () => {
   })
 })
 
-describe('T4 drafts, role, scroll and the App instance survive open, play, replay and close', () => {
-  it('guest Parent drafts and the Child role/scroll are preserved; App is not remounted and no live repository is created', async () => {
+describe('T4 a preserved guest session survives the story on Home', () => {
+  it('guest Parent drafts and the Child role are preserved; App is not remounted and no live repository is created', async () => {
     setup()
     openSignedOut()
     await openGuest()
@@ -284,47 +283,48 @@ describe('T4 drafts, role, scroll and the App instance survive open, play, repla
     fireEvent.change(screen.getByLabelText('Piece or exercise name'), { target: { value: 'DRAFT-HOMEWORK' } })
     fireEvent.change(screen.getByLabelText('Reward content'), { target: { value: 'DRAFT-REWARD' } })
     const shell = document.querySelector('.app-shell')
-    const tree = document.querySelector('svg.music-tree')
+    const tree = shell!.querySelector('svg.music-tree')
+    await goHome()
     arm()
     await openStory()
     fireEvent.click(storyButton(t.growthStoryPlay))
     await storyNext(`Scene 2 of 7. ${t.growthStory2a}`)
     fireEvent.click(storyButton(t.growthStoryClose))
     expectStoryGone()
+    // Only the story's own memory repositories were constructed meanwhile.
+    expect(storyRepositories()).toHaveLength(vi.mocked(createLocalRepository).mock.calls.length)
+    expectNoPersistentOrNetworkActivity()
+    await openGuest()
     expect(document.querySelector('.app-shell')).toBe(shell)
-    expect(document.querySelector('svg.music-tree')).toBe(tree)
+    expect(shell!.querySelector('svg.music-tree')).toBe(tree)
     expect((screen.getByLabelText('Practice minutes') as HTMLInputElement).value).toBe('37')
     expect((screen.getByLabelText('Parent note') as HTMLTextAreaElement).value).toBe('DRAFT-NOTE')
     expect((screen.getByLabelText('Practice date') as HTMLInputElement).value).toBe('2026-11-20')
     expect((screen.getByLabelText('Piece or exercise name') as HTMLInputElement).value).toBe('DRAFT-HOMEWORK')
     expect((screen.getByLabelText('Reward content') as HTMLInputElement).value).toBe('DRAFT-REWARD')
-    // Only the story's own memory repositories were constructed meanwhile.
-    expect(storyRepositories()).toHaveLength(vi.mocked(createLocalRepository).mock.calls.length)
-    expectNoPersistentOrNetworkActivity()
 
-    // Child view with a scroll position, then Replay inside the story.
+    // The Child view, with the story opened and closed on Home in between.
     fireEvent.click(screen.getByRole('button', { name: 'Child' }))
-    window.scrollY = 640
+    await goHome()
     await openStory()
-    fireEvent.click(storyButton(t.growthStoryNext))
-    await waitFor(() => expect(storyStatus()).toBe(`Scene 2 of 7. ${t.growthStory2a}`))
+    await storyNext(`Scene 2 of 7. ${t.growthStory2a}`)
     expect(document.body.style.overflow).toBe('hidden')
     fireEvent.click(storyButton(t.growthStoryClose))
     expectStoryGone()
-    expect(window.scrollY).toBe(640)
+    await openGuest()
     expect(screen.getByRole('button', { name: 'Child' }).className).toBe('pill active')
     expect(document.querySelector('.app-shell')).toBe(shell)
-    window.scrollY = 0
   })
 })
 
-describe('T12 byte preservation and the differential control', () => {
+describe('T12 byte preservation', () => {
   it('with G, A, B and legacy L populated, a full story session (play, replay, close, reopen) leaves every key byte-identical with zero story-originated activity', async () => {
     setup()
     const RealDate = Date
     const cookies = document.cookie
     openSignedOut()
     await openGuest()
+    await goHome()
     const before = base.snapshot()
     arm()
     await openStory()
@@ -337,7 +337,7 @@ describe('T12 byte preservation and the differential control', () => {
       await waitFor(() => expect(storyStatus()).not.toMatch(/Preparing/))
     }
     expect(storyStatus()).toBe('Scene 7 of 7. Stage 5: Grand Memory Tree!')
-    expect(storyButton(t.growthStoryReturnApp)).toBeTruthy()
+    expect(storyButton(t.growthStoryReturnWelcome)).toBeTruthy()
     fireEvent.click(storyButton(t.growthStoryReplay))
     expect(storyStatus()).toBe(`Scene 1 of 7. ${t.growthStory1}`)
     fireEvent.click(storyButton(t.growthStoryClose))
@@ -352,33 +352,6 @@ describe('T12 byte preservation and the differential control', () => {
     expect(Date).toBe(RealDate)
     expect(vi.isFakeTimers()).toBe(false)
   })
-
-  it('background lifecycle activity is identical with and without the story open (registered A)', async () => {
-    const run = async (withStory: boolean) => {
-      setup()
-      const view = await openAccount()
-      arm()
-      if (withStory) await openStory()
-      // The live leaf lifecycle reconciles on focus; sync then runs as usual.
-      await act(async () => { window.dispatchEvent(new Event('focus')) })
-      await waitFor(() => expect(screen.queryByText('Saving to cloud...')).toBeNull())
-      if (withStory) { fireEvent.click(storyButton(t.growthStoryClose)); expectStoryGone() }
-      const activity = {
-        writes: base.setItem.mock.calls.map(([key]) => key),
-        removals: base.removeItem.mock.calls.map(([key]) => key),
-        reads: base.getItem.mock.calls.map(([key]) => key),
-        cloud: Object.fromEntries(Object.entries(memoryCloud.cloud).map(([name, call]) => [name, call.mock.calls.length])),
-        fetches: fetchSpy.mock.calls.length,
-        syncs: vi.mocked(createCloudSync).mock.calls.length,
-        liveRepositories: vi.mocked(createLocalRepository).mock.calls.filter(([, , , clock]) => !clock).length,
-      }
-      view.unmount()
-      return activity
-    }
-    const control = await run(false)
-    const withStory = await run(true)
-    expect(withStory).toEqual(control)
-  })
 })
 
 describe('T13 the system clock is never replaced', () => {
@@ -386,11 +359,11 @@ describe('T13 the system clock is never replaced', () => {
     setup()
     const RealDate = Date
     openSignedOut()
-    await openGuest()
+    await screen.findByRole('heading', WELCOME_HEADING)
     await openStory()
-    fireEvent.click(storyButton(t.growthStoryNext))
-    await waitFor(() => expect(storyStatus()).toBe(`Scene 2 of 7. ${t.growthStory2a}`))
+    await storyNext(`Scene 2 of 7. ${t.growthStory2a}`)
     fireEvent.click(storyButton(t.growthStoryClose))
+    await openGuest()
     expect((screen.getByLabelText('Practice date') as HTMLInputElement).value).toBe(localCalendarDate())
     expect(Date).toBe(RealDate)
     expect(Math.abs(Date.now() - new RealDate().getTime())).toBeLessThan(5_000)
@@ -407,16 +380,16 @@ describe('T14 precedence and teardown during playback', () => {
     expect(persisted).not.toHaveBeenCalled()
   }
 
-  it('a recovery event replaces the account App and the story with the recovery UI; no stale focus, data unchanged', async () => {
+  it('a recovery event during the story replaces Welcome and the story with the recovery UI; no stale focus, data unchanged', async () => {
     setup()
-    await openAccount()
+    openSignedOut()
+    await screen.findByRole('heading', WELCOME_HEADING)
     const before = base.snapshot()
     await openStory()
     fireEvent.click(storyButton(t.growthStoryPlay))
     await emit('PASSWORD_RECOVERY', sessionFor(ACCOUNT_A))
     expect(await screen.findByLabelText('New password')).toBeTruthy()
     expectStoryGone()
-    expect(screen.queryByRole('heading', APP_HEADING)).toBeNull()
     expect(document.activeElement === document.body || document.activeElement?.isConnected).toBe(true)
     expect(screen.queryByRole('button', STORY)).toBeNull()
     await expectStoryWorkStopped()
@@ -435,52 +408,37 @@ describe('T14 precedence and teardown during playback', () => {
     expect(createLocalRepository).not.toHaveBeenCalled()
   })
 
-  it('an account switch A -> B during the story leaves B with no story, no A data and no focus restored into A', async () => {
+  it('signing in during the story (for example in another tab) shows the family\'s app with no story and no demo entry; signing out returns to Welcome', async () => {
     setup()
-    await openAccount()
+    openSignedOut()
+    await screen.findByRole('heading', WELCOME_HEADING)
     const opener = screen.getByRole('button', STORY)
     await openStory(opener)
     fireEvent.click(storyButton(t.growthStoryNext))
-    await emit('SIGNED_IN', sessionFor(ACCOUNT_B))
-    await waitFor(() => expect(document.body.innerHTML).toContain(sentinel('B', 'child')))
+    await emit('SIGNED_IN', sessionFor(ACCOUNT_A))
+    await waitFor(() => expect(document.body.innerHTML).toContain(sentinel('A', 'child')))
     expectStoryGone()
-    expect(document.body.innerHTML).not.toContain(sentinel('A', 'child'))
     expect(opener.isConnected).toBe(false)
-    expect(document.activeElement).not.toBe(screen.getByRole('button', STORY))
+    expect(screen.queryByRole('button', STORY)).toBeNull()
     await expectStoryWorkStopped()
-  })
-
-  it('logout during the story returns to Welcome with no story', async () => {
-    setup()
-    await openAccount()
-    await openStory()
     await emit('SIGNED_OUT', null)
     expect(await screen.findByRole('heading', WELCOME_HEADING)).toBeTruthy()
     expectStoryGone()
+    expect(screen.getByRole('button', STORY)).toBeTruthy()
   })
 
-  it('a CloudGate conflict while the story is open unmounts App and the story', async () => {
-    setup()
-    await openAccount()
-    const live = vi.mocked(createLocalRepository).mock.results.map((result) => result.value as LocalRepository).at(-1)!
-    memoryCloud.cloud.updateCloudState.mockRejectedValueOnce(new CloudConflictError())
-    await openStory()
-    await act(async () => {
-      live.savePracticeRecord({ date: localCalendarDate(), minutes: 21, quality: 'focused', achievements: [], customAchievement: '', improvement: 'small', parentNote: 'CONFLICT-TRIGGER' })
-    })
-    expect(await screen.findByRole('button', { name: 'Reload latest version' })).toBeTruthy()
-    expect(screen.queryByRole('heading', APP_HEADING)).toBeNull()
-    expectStoryGone()
-  })
-
-  it('a guest cross-tab change during the story pauses the guest session and removes the story', async () => {
+  it('a guest cross-tab change during the story on Home leaves the story usable; the session is paused when the guest returns', async () => {
     setup()
     openSignedOut()
     await openGuest()
+    await goHome()
     await openStory()
     await act(async () => { window.dispatchEvent(new StorageEvent('storage', { key: guestPrefix() + STORAGE_KEY })) })
-    expect(await screen.findByRole('heading', { name: 'Music Tree changed in another tab' })).toBeTruthy()
+    await storyNext(`Scene 2 of 7. ${t.growthStory2a}`)
+    fireEvent.click(storyButton(t.growthStoryClose))
     expectStoryGone()
+    fireEvent.click(screen.getByRole('button', { name: 'Continue my tree' }))
+    expect(await screen.findByRole('heading', { name: 'Music Tree changed in another tab' })).toBeTruthy()
   })
 
   it('safe hold, flags off and an ownership block show no entry anywhere', async () => {
@@ -495,16 +453,11 @@ describe('T14 precedence and teardown during playback', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeNull())
     expect(screen.queryByRole('button', STORY)).toBeNull()
     view.unmount()
-    // Tutorial flag off: Welcome, guest topbar and account topbar have no entry.
+    // Tutorial flag off: Welcome has no entry either.
     env.flags.safeHold = false
     env.flags.tutorial = false
     view = openSignedOut()
     expect(await screen.findByRole('heading', WELCOME_HEADING)).toBeTruthy()
-    expect(screen.queryByRole('button', STORY)).toBeNull()
-    await openGuest()
-    expect(screen.queryByRole('button', STORY)).toBeNull()
-    view.unmount()
-    view = await openAccount()
     expect(screen.queryByRole('button', STORY)).toBeNull()
     view.unmount()
     // Ownership block: A's scope carries B's marker.
@@ -519,20 +472,7 @@ describe('T14 precedence and teardown during playback', () => {
 })
 
 describe('T15d coexisting trees: no story ID collides or resolves outside its own <svg>', () => {
-  it('(i) over the live guest Parent and Child trees', async () => {
-    setup()
-    openSignedOut()
-    await openGuest()
-    await openStory()
-    expect(document.querySelectorAll('#trunkCrystal')).toHaveLength(1)
-    expectStoryIdsIsolated()
-    fireEvent.click(storyButton(t.growthStoryClose))
-    fireEvent.click(screen.getByRole('button', { name: 'Child' }))
-    await openStory()
-    expectStoryIdsIsolated()
-  })
-
-  it('(ii) over Welcome\'s scene tree with a preserved hidden guest tree; close and reopen leaves no story ID behind', async () => {
+  it('over Welcome\'s scene tree with a preserved hidden guest tree; close and reopen leaves no story ID behind', async () => {
     setup()
     openSignedOut()
     await openGuest()
@@ -550,13 +490,6 @@ describe('T15d coexisting trees: no story ID collides or resolves outside its ow
     await openStory()
     expectStoryIdsIsolated()
     expect(svgIds(storyDialog()!).some((id) => firstIds.includes(id))).toBe(false)
-  })
-
-  it('(iii) over the registered Parent tree', async () => {
-    setup()
-    await openAccount()
-    await openStory()
-    expectStoryIdsIsolated()
   })
 })
 
@@ -579,7 +512,7 @@ describe('T17 the growth story and the Child "Story" stay distinct; Welcome has 
     expect(screen.queryByRole('heading', { name: DISCOVER_TITLE })).toBeNull()
   })
 
-  it('in the Child view: "Story" opens MusicTreeStory, the topbar control opens the growth story', async () => {
+  it('in the Child view: "Story" still opens MusicTreeStory, never the growth story', async () => {
     setup()
     openSignedOut()
     await openGuest()
@@ -588,13 +521,13 @@ describe('T17 the growth story and the Child "Story" stay distinct; Welcome has 
     expect(await screen.findByRole('heading', { name: DISCOVER_TITLE })).toBeTruthy()
     expect(storyDialog()).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Close story' }))
-    await openStory()
     expect(screen.queryByRole('heading', { name: DISCOVER_TITLE })).toBeNull()
+    expect(screen.queryByRole('button', STORY)).toBeNull()
   })
 })
 
 describe('root StrictMode (as mounted by main.tsx)', () => {
-  it('opens, replays and closes cleanly in guest and Welcome contexts', async () => {
+  it('opens, replays and closes cleanly on Welcome, also over a preserved guest session', async () => {
     setup()
     openSignedOut(null, true)
     await screen.findByRole('heading', WELCOME_HEADING)
@@ -603,6 +536,7 @@ describe('root StrictMode (as mounted by main.tsx)', () => {
     fireEvent.click(storyButton(t.growthStoryClose))
     expectStoryGone()
     await openGuest()
+    await goHome()
     await openStory()
     expect(document.querySelectorAll('.growth-story-portal')).toHaveLength(1)
     expect(document.querySelectorAll('dialog.growth-story-overlay')).toHaveLength(1)

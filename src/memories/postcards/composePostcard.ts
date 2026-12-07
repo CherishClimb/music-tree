@@ -1,84 +1,60 @@
-// MT-E1.1: the composed postcard image, in memory only.
+// The exported postcard image, in memory only.
 //
-// The editor's own PostcardCard is rendered offscreen with the captured E0 PNG
-// embedded as data, serialized as one self-contained SVG and rasterized once
-// with E0's canvas step. It reads only the frozen capture and the design:
-// composing never reads the repository or recaptures the live tree. Nothing
-// is stored, cached, downloaded or sent; every temporary URL and React root
-// is released on success, failure and cancellation.
+// The live card's own PostcardCard is rendered offscreen without its two
+// pictures and drawn over them (painted season, captured tree) at the same
+// geometry. It reads only the frozen capture and the design: composing never
+// reads the repository or recaptures the live tree. Nothing is stored or sent;
+// every temporary URL and React root is released on success, failure and
+// cancellation.
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
-import { createRoot, type Root } from 'react-dom/client'
+import { createRoot } from 'react-dom/client'
 import { throwIfCancelled, TreeSnapshotCancelledError, untilCancelled, type TemporaryUrls } from '../snapshotImage'
 import { PostcardCard } from './PostcardCard'
-import { CARD_HEIGHT, CARD_WIDTH, type PostcardDesign } from './postcardDesign'
+import { isSnowy, type PostcardDesign } from './postcardDesign'
 import { DEFAULT_POSTCARD_ENVIRONMENT, type PostcardEnvironment } from './postcardEnvironment'
+import { SCENE_IMAGES } from './postcardScenes'
 
 export class PostcardRenderError extends Error {
   constructor(message: string, options?: { cause?: unknown }) { super(message, options); this.name = 'PostcardRenderError' }
 }
 
-export type ComposePostcardOptions = {
-  signal?: AbortSignal
-  environment?: Partial<PostcardEnvironment>
-  document?: Document
-}
+/** The captured tree: with the snowman for the snowy scenes, without it for the others. */
+export type PostcardTree = { plain: Blob; winter: Blob }
+export const treeFor = <Picture,>(design: PostcardDesign, tree: { plain: Picture; winter: Picture }): Picture => isSnowy(design.scene) ? tree.winter : tree.plain
 
-let composeSerial = 0
-
-/** The card as one self-contained SVG document (exported for tests and evidence). */
-export function composePostcardSvg(design: PostcardDesign, photoDataUrl: string, doc: Document = document): string {
-  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl)) throw new PostcardRenderError('The captured photo is not an embedded PNG.')
+/** Everything over the two pictures as one self-contained SVG document (exported for tests). */
+export function composeOverlaySvg(design: PostcardDesign, doc: Document = document): string {
   const host = doc.createElement('div')
-  let root: Root | null = null
+  const root = createRoot(host)
   try {
-    root = createRoot(host)
-    const target = root
-    flushSync(() => target.render(createElement(PostcardCard, { design, imageHref: photoDataUrl, idPrefix: `postcard-${++composeSerial}-` })))
+    flushSync(() => root.render(createElement(PostcardCard, { design, idPrefix: 'postcard-export-' })))
     const svg = host.querySelector('svg')
     if (!svg) throw new PostcardRenderError('The postcard did not render.')
-    assertSelfContained(svg)
-    return new XMLSerializer().serializeToString(svg)
+    const markup = new XMLSerializer().serializeToString(svg)
+    if (svg.querySelector('image, [href], foreignObject') || /url\(/.test(markup.replace(/>[^<]*</g, '><'))) throw new PostcardRenderError('The postcard references an outside resource.')
+    return markup
   } finally {
-    root?.unmount()
+    root.unmount()
   }
-}
-
-/** Every paint reference names an element of this document; the only image is the embedded photo. */
-function assertSelfContained(svg: SVGSVGElement) {
-  const ids = new Set(Array.from(svg.querySelectorAll('[id]'), (element) => element.id))
-  for (const element of [svg, ...svg.querySelectorAll('*')]) {
-    for (const attribute of Array.from(element.attributes)) {
-      if (attribute.name === 'href' || attribute.name === 'xlink:href') {
-        if (element.localName !== 'image' || !attribute.value.startsWith('data:image/png;base64,')) throw new PostcardRenderError('The postcard references an outside resource.')
-        continue
-      }
-      for (const match of attribute.value.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/g)) {
-        if (!match[2].startsWith('#') || !ids.has(match[2].slice(1))) throw new PostcardRenderError('The postcard references paint that is not inside it.')
-      }
-    }
-  }
-  if (svg.querySelectorAll('image').length !== 1) throw new PostcardRenderError('The postcard must contain exactly the captured photo.')
 }
 
 /**
  * Composes the postcard PNG (CARD_WIDTH × CARD_HEIGHT) from the frozen
- * captured photo and the current design. Rejects with
+ * captured tree and the current design. Rejects with
  * TreeSnapshotCancelledError when the signal aborts and with
  * PostcardRenderError on any failure; there is no partial result.
  */
-export async function composePostcardPng(design: PostcardDesign, photo: Blob, options: ComposePostcardOptions = {}): Promise<Blob> {
+export async function composePostcardPng(design: PostcardDesign, tree: PostcardTree, options: { signal?: AbortSignal; environment?: Partial<PostcardEnvironment> } = {}): Promise<Blob> {
   const { signal } = options
-  const environment: PostcardEnvironment = { ...DEFAULT_POSTCARD_ENVIRONMENT, ...options.environment }
+  const { drawCard } = { ...DEFAULT_POSTCARD_ENVIRONMENT, ...options.environment }
   const urls: string[] = []
   const temporaryUrls: TemporaryUrls = { create: (blob) => { const url = URL.createObjectURL(blob); urls.push(url); return url } }
   try {
     throwIfCancelled(signal)
-    if (!(photo instanceof Blob) || photo.type !== 'image/png' || photo.size === 0) throw new PostcardRenderError('The captured photo is missing.')
-    const photoDataUrl = await untilCancelled(environment.readAsDataUrl(photo, signal), signal)
-    throwIfCancelled(signal)
-    const markup = composePostcardSvg(design, photoDataUrl, options.document)
-    const png = await untilCancelled(environment.rasterize(markup, CARD_WIDTH, CARD_HEIGHT, signal, temporaryUrls), signal)
+    const subject = treeFor(design, tree)
+    if (!(subject instanceof Blob) || subject.type !== 'image/png' || subject.size === 0) throw new PostcardRenderError('The captured tree is missing.')
+    const png = await untilCancelled(drawCard({ background: SCENE_IMAGES[design.scene].full, subject, overlay: composeOverlaySvg(design) }, signal, temporaryUrls), signal)
     throwIfCancelled(signal)
     if (!(png instanceof Blob) || png.size === 0 || png.type !== 'image/png') throw new PostcardRenderError('The postcard image is empty.')
     return png

@@ -1,9 +1,10 @@
 // MT-E1.1: the temporary design model (pure, synthetic data only).
 import { describe, expect, it } from 'vitest'
 import {
-  CARD_HEIGHT, CARD_WIDTH, clampMessagePosition, clampPosition, DECORATION_KINDS, DECORATION_SIZE, DEFAULT_MESSAGE_POSITION, DEFAULT_SLOTS, DEFAULT_TREATMENT,
-  designReducer, displayMessage, INITIAL_DESIGN, isDesignChanged, limitMessage, MAX_DECORATIONS, MESSAGE_AREA, MESSAGE_EDGE_MARGIN, MESSAGE_FONT_SIZES,
-  MESSAGE_LINE_HEIGHT, MESSAGE_MAX_LENGTH, MESSAGE_MAX_LINES, messageLayout, estimateCharWidth, TREATMENTS, wrapMessage, type DesignAction, type PostcardDesign,
+  CARD_HEIGHT, CARD_WIDTH, clampMessagePosition, clampPosition, DECORATION_KINDS, DECORATION_SIZE, DEFAULT_MESSAGE_POSITION, DEFAULT_SLOTS,
+  designReducer, displayMessage, estimateCharWidth, FRAMES, INITIAL_DESIGN, isDesignChanged, isSnowy, limitMessage, MAX_DECORATIONS, MESSAGE_AREA,
+  MESSAGE_EDGE_MARGIN, MESSAGE_FONT_SIZES, MESSAGE_LINE_HEIGHT, MESSAGE_MAX_LENGTH, MESSAGE_MAX_LINES, messageLayout, SCENE_COLLECTIONS, SCENE_PAINT, SCENES,
+  SIGNATURE_BOX, SIGNATURE_LINES, signatureVisible, wrapMessage, type DesignAction, type PostcardDesign,
 } from './postcardDesign'
 
 const withDecorations = (count: number) => Array.from({ length: count }).reduce<PostcardDesign>((design, _item, index) =>
@@ -11,23 +12,30 @@ const withDecorations = (count: number) => Array.from({ length: count }).reduce<
 const half = DECORATION_SIZE / 2
 
 describe('design reducer', () => {
-  it('starts unchanged with the default treatment, no decorations and no message', () => {
-    expect(INITIAL_DESIGN).toEqual({ treatment: DEFAULT_TREATMENT, decorations: [], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, serial: 0 })
+  it('starts unchanged with the winter scene, the leaf frame, no decorations and no message', () => {
+    expect(INITIAL_DESIGN).toEqual({ scene: 'winter', frame: 'leaves', decorations: [], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, signature: true, serial: 0 })
     expect(Object.isFrozen(INITIAL_DESIGN)).toBe(true)
     expect(Object.isFrozen(INITIAL_DESIGN.messagePosition)).toBe(true)
-    // The message starts in the centre of the existing message area below the photo.
+    // The message starts in the centre of the open paper below the ground.
     expect(DEFAULT_MESSAGE_POSITION).toEqual({ x: MESSAGE_AREA.x + MESSAGE_AREA.width / 2, y: MESSAGE_AREA.y + MESSAGE_AREA.height / 2 })
     expect(isDesignChanged(INITIAL_DESIGN)).toBe(false)
   })
 
-  it('selects each of the six treatments and ignores unknown ones', () => {
-    expect(TREATMENTS).toEqual(['frost', 'night', 'cabin', 'christmas', 'ice', 'garden'])
-    for (const treatment of TREATMENTS) expect(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment }).treatment).toBe(treatment)
-    expect(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment: 'blossom' as never })).toBe(INITIAL_DESIGN)
-    expect(isDesignChanged(designReducer(INITIAL_DESIGN, { type: 'treatment', treatment: 'night' }))).toBe(true)
+  it('selects each of the twelve scenes and four frames and ignores unknown ones', () => {
+    expect(SCENES).toEqual(['spring', 'summer', 'autumn', 'winter', 'night', 'christmas', 'ice', 'garden', 'lavender', 'enchanted', 'sunset', 'celestial'])
+    expect(SCENE_COLLECTIONS.natural).toContain(INITIAL_DESIGN.scene)
+    expect(FRAMES).toEqual(['leaves', 'line', 'blossoms', 'none'])
+    for (const scene of SCENES) expect(designReducer(INITIAL_DESIGN, { type: 'scene', scene }).scene).toBe(scene)
+    for (const frame of FRAMES) expect(designReducer(INITIAL_DESIGN, { type: 'frame', frame }).frame).toBe(frame)
+    expect(designReducer(INITIAL_DESIGN, { type: 'scene', scene: 'frost' as never })).toBe(INITIAL_DESIGN)
+    expect(designReducer(INITIAL_DESIGN, { type: 'frame', frame: 'gold' as never })).toBe(INITIAL_DESIGN)
+    expect(isDesignChanged(designReducer(INITIAL_DESIGN, { type: 'scene', scene: 'night' }))).toBe(true)
+    expect(isDesignChanged(designReducer(INITIAL_DESIGN, { type: 'frame', frame: 'none' }))).toBe(true)
+    // The snowman belongs to the snowy scenes only.
+    expect(SCENES.filter(isSnowy)).toEqual(['winter', 'night', 'christmas', 'ice', 'lavender', 'enchanted', 'sunset', 'celestial'])
   })
 
-  it('adds decorations to distinct default slots on the frame, never more than the limit', () => {
+  it('adds decorations to distinct default slots around the tree, never more than the limit', () => {
     const full = withDecorations(MAX_DECORATIONS)
     expect(MAX_DECORATIONS).toBe(8)
     expect(full.decorations).toHaveLength(8)
@@ -76,7 +84,7 @@ describe('design reducer', () => {
 
   it('resets everything to the initial design', () => {
     let design = withDecorations(4)
-    design = designReducer(design, { type: 'treatment', treatment: 'cabin' })
+    design = designReducer(designReducer(design, { type: 'scene', scene: 'spring' }), { type: 'frame', frame: 'line' })
     design = designReducer(design, { type: 'message', message: 'Happy holidays' })
     design = designReducer(design, { type: 'messageMove', x: 300, y: 80 })
     expect(design.messagePosition).not.toEqual(DEFAULT_MESSAGE_POSITION)
@@ -203,5 +211,46 @@ describe('deterministic wrapping', () => {
   it('is the same for the same input every time', () => {
     const text = 'Ein Gruß von meinem Musikbaum — mit vielen Noten und Sternen für dich'
     expect(wrapMessage(text)).toEqual(wrapMessage(text))
+  })
+})
+
+describe('Music Tree signature', () => {
+  const apply = (...actions: DesignAction[]) => actions.reduce<PostcardDesign>(designReducer, INITIAL_DESIGN)
+  const luminance = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255)
+    .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4)
+    .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0)
+  const contrast = (a: string, b: string) => { const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y); return (high + 0.05) / (low + 0.05) }
+
+  it('has the exact approved wording, can be switched off and comes back with Start over', () => {
+    expect(SIGNATURE_LINES).toEqual(['Grown with love and music', 'music.curigrove.com'])
+    const off = designReducer(INITIAL_DESIGN, { type: 'signature', show: false })
+    expect(signatureVisible(INITIAL_DESIGN)).toBe(true)
+    expect(signatureVisible(off)).toBe(false)
+    expect(isDesignChanged(off)).toBe(true)
+    expect(designReducer(off, { type: 'signature', show: false })).toBe(off)
+    expect(designReducer(off, { type: 'reset' })).toBe(INITIAL_DESIGN)
+  })
+
+  it('is centred on the open paper, and both it and the message are readable in every scene', () => {
+    expect(SIGNATURE_BOX.x + SIGNATURE_BOX.width / 2).toBe(CARD_WIDTH / 2)
+    expect(SIGNATURE_BOX.y).toBeGreaterThanOrEqual(MESSAGE_AREA.y + MESSAGE_AREA.height)
+    expect(SIGNATURE_BOX.y + SIGNATURE_BOX.height).toBeLessThanOrEqual(CARD_HEIGHT - MESSAGE_EDGE_MARGIN)
+    for (const scene of SCENES) {
+      expect(contrast(SCENE_PAINT[scene].signature, SCENE_PAINT[scene].paper)).toBeGreaterThanOrEqual(3)
+      expect(contrast(SCENE_PAINT[scene].text, SCENE_PAINT[scene].paper)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('never meets an unmoved message or sticker, and gives way to one placed on its spot without moving it', () => {
+    const full: DesignAction[] = Array.from({ length: MAX_DECORATIONS }, () => ({ type: 'add', kind: 'star' }))
+    for (const message of ['W'.repeat(MESSAGE_MAX_LENGTH), '\u6811'.repeat(MESSAGE_MAX_LENGTH), 'Dear Grandma, my Music Tree has so many leaves and six friends came to visit me!']) {
+      expect(signatureVisible(apply(...full, { type: 'message', message }))).toBe(true)
+    }
+    const spot = { x: SIGNATURE_BOX.x + SIGNATURE_BOX.width / 2, y: SIGNATURE_BOX.y + SIGNATURE_BOX.height / 2 }
+    const sticker = apply({ type: 'add', kind: 'heart' }, { type: 'move', id: 'decoration-1', ...spot })
+    expect(signatureVisible(sticker)).toBe(false)
+    expect(sticker.decorations[0]).toMatchObject(clampPosition(spot.x, spot.y))
+    expect(signatureVisible(designReducer(sticker, { type: 'remove', id: 'decoration-1' }))).toBe(true)
+    expect(signatureVisible(apply({ type: 'message', message: 'Love, Mia' }, { type: 'messageMove', ...spot }))).toBe(false)
   })
 })

@@ -2,21 +2,19 @@
 
 Task `MUSIC-TREE-M1-3-R1-IMPL-001`. It implements the accepted plan [M1-3-R1-PLAN.md](planning/M1-3-R1-PLAN.md) (SHA-256 `99175a3c…b126`). The seven-scene animated story replaces the four-step M1.3 tutorial. `MUSIC-TREE-WELCOME-DEMO-REFINE-001` shortened autoplay to under 15 seconds and added large counters and one highlighted change per beat (below); the plan's one-minute timing is superseded only in that respect. It builds on [guest mode](guest-mode.md) and [local data isolation](local-data-isolation.md). Sign-in, sign-up, account entry and password recovery are unchanged; see [authentication](authentication.md).
 
+**PO decision, 2026-12-07:** the demo is offered **on Welcome only**. The top bar button in the guest and registered views, approved with M1.3-R1, was removed together with the code that opened the story from there. This supersedes the plan's entries for those views. Accepted by the PO on 2026-12-07, who also approved publishing it.
+
 **Status:** implemented locally, awaiting independent cross-model WORK review and PO acceptance. It is **not released**.
 
 ## Enablement and rollback
 
 - `FEATURES.tutorial` (`src/featureFlags.ts`, unchanged) is `import.meta.env.DEV`. It is on only in the local Vite development server. Every production build compiles it off (`safeHold:!1,guestMode:!1,tutorial:!1` in the built bundle).
-- **Entries:**
-  - one small **Watch the Magic Unfold** button (labelled **How your tree grows** before the Growth Story UI Correction) in App's shared topbar, in the guest and registered Parent, Child and Teacher views;
-  - one discreet text control on Welcome, between the storage notes and the sign-in line (**Discover the magic** was removed from Welcome by WELCOME-DEMO-REFINE-001).
+- **Entry:** one discreet text control, **Watch the Magic Unfold**, on Welcome, between the storage notes and the sign-in line (**Discover the magic** was removed from Welcome by WELCOME-DEMO-REFINE-001).
 - **Gating:**
-  - The registered entry depends on `tutorial && !safeHold`, not on `guestMode`.
-  - The Welcome and guest entries also need `guestMode`, because those surfaces do.
-  - No entry exists on `BlockedScreen` (hold, storage or ownership), recovery, login, CloudGate loading, migration or conflict, the guest paused or blocked-load screens, or while signed out with the guest flag off. App or Welcome is not mounted on those screens.
-- **Rollback:** set `tutorial: false`. Every entry disappears, and the optional props then receive `undefined`, which renders the earlier markup. Nothing persistent exists to recover.
+  - The entry needs `tutorial && !safeHold`, and `guestMode`, because Welcome does.
+  - No entry exists in the Parent, Child and Teacher views of guests or accounts, on `BlockedScreen` (hold, storage or ownership), recovery, login, CloudGate loading, migration or conflict, the guest paused or blocked-load screens, or while signed out with the guest flag off. A guest who goes **Back to Home** sees it there again.
+- **Rollback:** set `tutorial: false`. The entry disappears. Nothing persistent exists to recover.
   - The byte-preserving backup of the replaced four-step tutorial and the accepted pre-task sources is `.ai/workflow/tasks/MUSIC-TREE-M1-3-R1-IMPL-001/baseline/source-before-implementation.zip`. Its `manifest.json` has per-file SHA-256 hashes.
-- **Known stale comment:** the `tutorial` comment in `src/featureFlags.ts` still says the tutorial is reachable only from Welcome. That file was excluded from this task ("no flag edits"), so the comment is left for a later authorized change. The flag values are unchanged.
 
 ## The story
 
@@ -34,7 +32,7 @@ It opens **paused on Scene 1**. A plain day indicator, “Day N”, and “Scene
 
 - **Engine-fed only.** Captions use only frame values (repository getters) or the rule constants `LEAF_PUNISHMENT_INTERVAL`/`LEAF_PUNISHMENT_LOSS`. A caption that a frame does not support falls back to a neutral one; for example, no friend means no “arrived”. The stage name is the English blueprint data, marked `lang="en"`. No child name or profile is shown.
 - **Rewards.** “Surprises” are the family reward fruit, granted by the family and then claimed by the child through public methods. The dormant special-fruit engine and the hidden mystery card are not used.
-- **Ending.** **Replay** and **Back to my tree**; on Welcome the end action is **Back to start**.
+- **Ending.** **Replay** and **Back to start**.
 
 ## Timeline and engine fidelity (`src/tutorial/growthTimeline.ts`)
 
@@ -76,18 +74,16 @@ It opens **paused on Scene 1**. A plain day indicator, “Day N”, and “Scene
 
 ## Overlay, preservation and teardown (`GrowthStoryOverlay.tsx`)
 
-- **Hosts.**
-  - `App` takes an optional `growthStoryLocale`. `GuestSession` passes it with `tutorial && !safeHold`.
-  - `CloudApp` takes an optional `locale` (forwarded by `AuthenticatedApp`) and passes it under the same condition.
+- **Host.**
   - `GuestEntry` keeps a `growthStoryOpen` flag over the still-mounted Welcome. The M1.3 `'tutorial'` view and `TutorialApp` are retired.
   - The story receives only the locale and callbacks; it never gets a repository.
-- **The host stays mounted.** App, its provider and repository, role, drafts, settings, scroll position, background sync and the live leaf lifecycle are untouched while the story is open.
+- **The host stays mounted.** Welcome and a guest session preserved under it (its repository, role, drafts and settings) are untouched while the story is open.
 - **Overlay mechanics.**
   - A portal renders into its own container on `<body>`.
   - A native `<dialog>` uses `showModal()` when available, or the `open` attribute plus the Tab trap.
   - Every other body child that was not already inert is set `inert`, and only those are restored. Body scroll is locked and restored.
 - **Focus return** only after an explicit close (Close, Escape, the end action). The host's effect focuses its opener once `inert` is gone. Unmount cleanup never moves focus.
-- **Teardown.** A recovery event, logout, an A → B switch, a CloudGate conflict or ownership block, or a guest cross-tab pause unmounts App or Welcome, and the story with it. Its timers, listeners, portal and `inert` go too, no stale focus is restored, and its pretend session is never touched again.
+- **Teardown.** A recovery event or a sign-in (for example in another tab) unmounts Welcome, and the story with it. Its timers, listeners, portal and `inert` go too, no stale focus is restored, and its pretend session is never touched again.
 - **SVG.** It reuses the M1.2-R1 `idPrefix` unchanged. Each overlay mount gets `growth-story-${mount}-`, and the two fade slots add `a-`/`b-`. A closed story's IDs are never reused, and the live App tree stays the only unprefixed instance. Shared tree components and `index.css` were not changed.
 
 ## Isolation
@@ -102,13 +98,13 @@ It opens **paused on Scene 1**. A plain day indicator, “Day N”, and “Scene
 - `src/tutorial/simulatedClock.test.ts`: the pretend clock's whole-day advance and its guards (negative or fractional days, invalid start), restored from the retired tutorial test (review-1), plus no global time reads.
 - `src/tutorial/GrowthStory.test.tsx`: T5–T9, T10 (UI numbers equal independently built frames at all 16 beats), T11 and T15c (fade slots, Replay, reopen). Only `setTimeout`/`clearTimeout` are faked.
 - `src/tutorial/growthStory.integration.test.tsx`, through the real entry chain with populated G, A, B and L:
-  - T1 (guest roles) and T2 (registered roles with `guestMode` off, plus entry locale);
+  - T1/T2 (no entry in the Parent, Child and Teacher views of a guest in EN/DE/ZH or of an account; the entry is there again on Home);
   - T3 (Welcome, including quota and absent storage);
-  - T4 (drafts, role, scroll, no App remount);
-  - T12 (byte preservation, zero story-originated storage, cloud, Auth or network activity, and a with/without-story differential control);
+  - T4 (a preserved guest session: drafts, role, no App remount);
+  - T12 (byte preservation, zero story-originated storage, cloud, Auth or network activity);
   - T13 (system clock);
-  - T14 (recovery, recovery callback, A → B, logout, CloudGate conflict, guest cross-tab pause, safe hold, flags off, ownership block);
-  - T15d (live guest, Welcome plus a preserved hidden tree, registered);
+  - T14 (recovery, recovery callback, sign-in and sign-out, guest cross-tab change, safe hold, flags off, ownership block);
+  - T15d (Welcome plus a preserved hidden tree);
   - T17 (Welcome has no Discover the magic; the Child Story and the growth story stay distinct);
   - root StrictMode.
 - `src/tutorial/growthStoryStatic.test.ts` (T16): imports, banned APIs, timer pairing, and stylesheet rules.

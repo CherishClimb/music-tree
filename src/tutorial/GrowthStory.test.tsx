@@ -31,7 +31,7 @@ function stubMotion(reduced: boolean) {
   return { list, listeners, set: (value: boolean) => { list.matches = value; act(() => { for (const listener of listeners) listener() }) } }
 }
 
-const open = (locale: Locale = 'en', context: 'app' | 'welcome' = 'app') => render(<GrowthStoryOverlay locale={locale} context={context} onClose={onClose} />)
+const open = (locale: Locale = 'en') => render(<GrowthStoryOverlay locale={locale} onClose={onClose} />)
 const dialog = () => document.querySelector('dialog.growth-story-overlay') as HTMLDialogElement
 const status = () => within(dialog()).getByRole('status').textContent
 const button = (name: string) => within(dialog()).getByRole('button', { name })
@@ -120,7 +120,7 @@ describe('T5 controls', () => {
     expect(queryButton(t.growthStoryPause)).toBeNull()
     expect(queryButton(t.growthStoryNext)).toBeNull()
     expect(document.activeElement).toBe(button(t.growthStoryReplay))
-    expect(button(t.growthStoryReturnApp)).toBeTruthy()
+    expect(button(t.growthStoryReturnWelcome)).toBeTruthy()
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -137,7 +137,7 @@ describe('T5 controls', () => {
     expect(isFinal()).toBe(true)
     expect(elapsed).toBeLessThanOrEqual(AUTOPLAY_LIMIT_MS)
     expect(elapsed).toBeGreaterThanOrEqual(scheduled)
-    expect(button(t.growthStoryReturnApp)).toBeTruthy()
+    expect(button(t.growthStoryReturnWelcome)).toBeTruthy()
     expect(document.activeElement).toBe(button(t.growthStoryReplay))
   })
 
@@ -219,7 +219,7 @@ describe('T5 controls', () => {
   })
 
   it('Close, Escape and the final action call onClose; the welcome context ends with Back to start', () => {
-    open('en', 'welcome')
+    open()
     fireEvent.click(button(t.growthStoryClose))
     fireEvent.keyDown(document, { key: 'Escape' })
     fireEvent(dialog(), new Event('cancel', { cancelable: true }))

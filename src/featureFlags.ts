@@ -6,7 +6,7 @@
 // guestMode (M1.2): the signed-out Welcome screen and local guest practice.
 // Public enablement approved by the PO on 2026-12-03. Rollback: set guestMode
 // to false to hide Welcome and guest entry; existing guest data is retained.
-// tutorial (M1.3): the memory-only interactive growth story, available from
-// Welcome and the registered views. Public enablement approved in the same
+// tutorial (M1.3): the memory-only interactive growth story, available on
+// Welcome only. Public enablement approved in the same
 // release. Rollback: set tutorial to false; no tutorial data is persisted.
 export const FEATURES = { safeHold: false, guestMode: true, tutorial: true } as const

@@ -1,31 +1,43 @@
 // MT-E1.1 Postcard Studio: the temporary card design (plain data, memory only).
 //
-// The design never contains tree data. The captured E0 snapshot and PNG stay
-// a separate, frozen source; this module only describes what is drawn around
-// and over that photo, and is shared by the editor and the composed image.
+// The design never contains tree data. The captured tree stays a separate,
+// frozen picture; this module only describes the scene behind it and what is
+// drawn over it, and is shared by the live card and the exported image.
 
 /** One portrait card layout, in card units (the composed PNG is 1 px per unit). */
 export const CARD_WIDTH = 1000
 export const CARD_HEIGHT = 1400
-/** Where the opaque E0 PNG (800 × 920) is placed, unscaled. */
-export const PHOTO = { x: 100, y: 120, width: 800, height: 920, radius: 22 } as const
-/** The optional message's box below the photo. */
-export const MESSAGE_AREA = { x: 90, y: 1076, width: 820, height: 234 } as const
-/** Baseline of the small footer, clear of every treatment's frame lines. */
-export const FOOTER_Y = 1338
+/** Where the captured tree (transparent, 1000 × 1150) stands; its ground line meets the painted ground. */
+export const SUBJECT = { x: 25, y: 30, width: 950, height: 1092.5 } as const
+/** The optional message's place: the open paper between the ground and the signature. */
+export const MESSAGE_AREA = { x: 110, y: 1100, width: 780, height: 126 } as const
 
 export const MAX_DECORATIONS = 8
 /** In code points, so an emoji or CJK character is never split. */
 export const MESSAGE_MAX_LENGTH = 80
-export const DECORATION_SIZE = 84
+export const DECORATION_SIZE = 62
 const EDGE_MARGIN = 8
 /** Keyboard steps in card units (Shift: large). */
 export const MOVE_STEP = 20
 export const MOVE_STEP_LARGE = 60
 
-export const TREATMENTS = ['frost', 'night', 'cabin', 'christmas', 'ice', 'garden'] as const
-export type TreatmentId = typeof TREATMENTS[number]
-export const DEFAULT_TREATMENT: TreatmentId = 'frost'
+/** The Scene tab's two collections, in display order: natural first. */
+export const SCENE_COLLECTIONS = {
+  natural: ['spring', 'summer', 'autumn', 'winter'],
+  magical: ['night', 'christmas', 'ice', 'garden', 'lavender', 'enchanted', 'sunset', 'celestial'],
+} as const
+export type SceneCollectionId = keyof typeof SCENE_COLLECTIONS
+export type SceneId = typeof SCENE_COLLECTIONS[SceneCollectionId][number]
+export const SCENES: readonly SceneId[] = [...SCENE_COLLECTIONS.natural, ...SCENE_COLLECTIONS.magical]
+/** The season of the tree's own artwork. */
+export const DEFAULT_SCENE: SceneId = 'winter'
+/** Snowy scenes, in which the tree's snowman belongs; the child character is always there. */
+export const isSnowy = (scene: SceneId) => !SNOWLESS.includes(scene)
+const SNOWLESS: readonly SceneId[] = ['spring', 'summer', 'autumn', 'garden']
+
+export const FRAMES = ['leaves', 'line', 'blossoms', 'none'] as const
+export type FrameId = typeof FRAMES[number]
+export const DEFAULT_FRAME: FrameId = 'leaves'
 
 export const DECORATION_KINDS = ['star', 'note', 'notes', 'ribbon', 'snowflake', 'heart', 'smiley', 'diamond', 'flower'] as const
 export type DecorationKind = typeof DECORATION_KINDS[number]
@@ -34,60 +46,41 @@ export type DecorationKind = typeof DECORATION_KINDS[number]
 // Paint (shared by the card and its tests)
 // ---------------------------------------------------------------------------
 
-type TreatmentPaint = {
-  background: readonly [string, string]
-  /** Snow dots: colour and opacity range. */
-  dots: { color: string; opacity: number }
-  glow?: string
-  mat: string
-  matLine: string
-  photoLine: string
-  frame?: readonly { inset: number; color: string; width: number; dash?: string }[]
+type ScenePaint = {
+  /** The painted background's colour under the message and signature. */
+  paper: string
   text: string
-  /** A soft outline behind the message, so it stays readable wherever it is moved. */
-  textHalo: string
-  footer: string
+  /** The small Music Tree signature: soft, at least 3:1 on the paper. */
+  signature: string
+  frame: string
 }
 
-export const TREATMENT_PAINT: Record<TreatmentId, TreatmentPaint> = {
-  frost: {
-    background: ['#f5f9ff', '#d9e7f7'], dots: { color: '#ffffff', opacity: 0.95 },
-    mat: '#ffffff', matLine: '#c3d6ee', photoLine: '#ffffff', text: '#27426b', textHalo: '#f5f9ff', footer: '#6f8bb3',
-  },
-  night: {
-    background: ['#1c2752', '#34497f'], dots: { color: '#eef3ff', opacity: 0.55 }, glow: '#7f9be0',
-    mat: '#f4ebcf', matLine: '#d9c48c', photoLine: '#fff8e4', text: '#f6efda', textHalo: '#1c2752', footer: '#c9d3f2',
-  },
-  cabin: {
-    background: ['#fcf6ea', '#f1e2c4'], dots: { color: '#ffffff', opacity: 0.8 },
-    mat: '#fffaf0', matLine: '#d8c39b', photoLine: '#fffaf0', text: '#4b3524', textHalo: '#fcf6ea', footer: '#7b6146',
-    frame: [{ inset: 24, color: '#4f7a5a', width: 10 }, { inset: 44, color: '#b5484f', width: 3, dash: '2 12' }],
-  },
-  // The three illustrated scenes (PostcardCard's Scene) paint over this base.
-  christmas: {
-    background: ['#1d4a37', '#0f2c22'], dots: { color: '#ffffff', opacity: 0.7 }, glow: '#ffcf6e',
-    mat: '#fff6e3', matLine: '#d9b25c', photoLine: '#fff6e3', text: '#fff1cf', textHalo: '#123526', footer: '#f3d48c',
-  },
-  ice: {
-    background: ['#0e2346', '#2f5f93'], dots: { color: '#e9fbff', opacity: 0.6 }, glow: '#7fe8d8',
-    mat: '#eef9ff', matLine: '#9fd3ea', photoLine: '#ffffff', text: '#effbff', textHalo: '#15325c', footer: '#bfe6f5',
-  },
-  garden: {
-    background: ['#fff2f7', '#e6f4dc'], dots: { color: '#fff3b0', opacity: 0.85 }, glow: '#ffd6ea',
-    mat: '#fffdf8', matLine: '#e3b9cf', photoLine: '#fffdf8', text: '#5b2b57', textHalo: '#fff6f1', footer: '#8c5a86',
-  },
+export const SCENE_PAINT: Record<SceneId, ScenePaint> = {
+  spring: { paper: '#fcf7ea', text: '#4a5540', signature: '#78866b', frame: '#a3b092' },
+  summer: { paper: '#fbf7ea', text: '#45553f', signature: '#718468', frame: '#9db08c' },
+  autumn: { paper: '#fcf5e7', text: '#5c4735', signature: '#92775b', frame: '#bda682' },
+  winter: { paper: '#f8f9fa', text: '#44566b', signature: '#70839a', frame: '#a5b5c6' },
+  night: { paper: '#f7f4f0', text: '#4a4966', signature: '#7b7996', frame: '#b3afc6' },
+  christmas: { paper: '#f9f6ef', text: '#3f5547', signature: '#6f8577', frame: '#b5a884' },
+  ice: { paper: '#f6f8fb', text: '#42527a', signature: '#7183a6', frame: '#a3b3d2' },
+  garden: { paper: '#fbf8ee', text: '#5b4a5c', signature: '#8d7a90', frame: '#c4a9ba' },
+  lavender: { paper: '#f8f5fc', text: '#57476f', signature: '#85789f', frame: '#9c8ac6' },
+  enchanted: { paper: '#f5f7fd', text: '#3f517d', signature: '#6f82ab', frame: '#a5b7e0' },
+  sunset: { paper: '#faf6fb', text: '#5e4a6b', signature: '#8d7a9b', frame: '#a78dc0' },
+  celestial: { paper: '#f5f5fd', text: '#3f4678', signature: '#7379a8', frame: '#b0b6e4' },
 }
 
-/** Sticker colours: flat and outlined, unlike the tree's translucent leaves and fruits. */
+/** Soft watercolour tones, quieter than the tree's leaves and fruits. */
 export const DECORATION_COLORS: Record<DecorationKind, string> = {
-  star: '#f0b93a', note: '#7a5cc9', notes: '#3d7ad6', ribbon: '#d24b63',
-  snowflake: '#5aa9e6', heart: '#e2557a', smiley: '#f4c430', diamond: '#3fb6c6', flower: '#e77fb3',
+  star: '#e2bb66', note: '#9a89c2', notes: '#7f9dc6', ribbon: '#d28b96',
+  snowflake: '#97bad9', heart: '#dc8e9e', smiley: '#ecce7e', diamond: '#88c0c5', flower: '#e2a3bc',
 }
 
 export type Decoration = { readonly id: string; readonly kind: DecorationKind; readonly x: number; readonly y: number }
 export type Point = { readonly x: number; readonly y: number }
 export type PostcardDesign = {
-  readonly treatment: TreatmentId
+  readonly scene: SceneId
+  readonly frame: FrameId
   readonly decorations: readonly Decoration[]
   readonly message: string
   /**
@@ -95,25 +88,23 @@ export type PostcardDesign = {
    * clamped position for the current text (see messageLayout).
    */
   readonly messagePosition: Point
+  /** Whether the small Music Tree signature is wanted (see signatureVisible). */
+  readonly signature: boolean
   /** Next decoration serial; IDs are never reused within one design. */
   readonly serial: number
 }
 
-/** Where a message starts: the centre of the existing message area below the photo. */
+/** Where a message starts: the centre of the message area. */
 export const DEFAULT_MESSAGE_POSITION: Point = Object.freeze({ x: MESSAGE_AREA.x + MESSAGE_AREA.width / 2, y: MESSAGE_AREA.y + MESSAGE_AREA.height / 2 })
 
 export const INITIAL_DESIGN: PostcardDesign = Object.freeze({
-  treatment: DEFAULT_TREATMENT, decorations: Object.freeze([]) as readonly Decoration[], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, serial: 0,
+  scene: DEFAULT_SCENE, frame: DEFAULT_FRAME, decorations: Object.freeze([]) as readonly Decoration[], message: '', messagePosition: DEFAULT_MESSAGE_POSITION, signature: true, serial: 0,
 })
 
-/**
- * Default spots: the photo's corners and the card margins, so new stickers
- * frame the tree instead of covering it or its visiting friends.
- */
+/** Default spots around the tree: the sky's corners and the ground beside the trunk. */
 export const DEFAULT_SLOTS: readonly { x: number; y: number }[] = [
-  { x: PHOTO.x, y: PHOTO.y }, { x: PHOTO.x + PHOTO.width, y: PHOTO.y },
-  { x: PHOTO.x, y: PHOTO.y + PHOTO.height }, { x: PHOTO.x + PHOTO.width, y: PHOTO.y + PHOTO.height },
-  { x: 50, y: 580 }, { x: 950, y: 580 }, { x: 330, y: 60 }, { x: 670, y: 60 },
+  { x: 130, y: 130 }, { x: 870, y: 130 }, { x: 115, y: 985 }, { x: 885, y: 985 },
+  { x: 330, y: 100 }, { x: 670, y: 100 }, { x: 225, y: 1055 }, { x: 775, y: 1055 },
 ]
 
 const MIN_CENTRE = DECORATION_SIZE / 2 + EDGE_MARGIN
@@ -122,7 +113,8 @@ const clampTo = (value: number, max: number) => Math.round(Math.min(max - MIN_CE
 export const clampPosition = (x: number, y: number) => ({ x: clampTo(x, CARD_WIDTH), y: clampTo(y, CARD_HEIGHT) })
 
 export type DesignAction =
-  | { type: 'treatment'; treatment: TreatmentId }
+  | { type: 'scene'; scene: SceneId }
+  | { type: 'frame'; frame: FrameId }
   | { type: 'add'; kind: DecorationKind }
   | { type: 'move'; id: string; x: number; y: number }
   | { type: 'nudge'; id: string; dx: number; dy: number }
@@ -130,13 +122,16 @@ export type DesignAction =
   | { type: 'message'; message: string }
   | { type: 'messageMove'; x: number; y: number }
   | { type: 'messageNudge'; dx: number; dy: number }
+  | { type: 'signature'; show: boolean }
   | { type: 'reset' }
 
 /** Pure; returns the same object when an action changes nothing (for example a ninth decoration). */
 export function designReducer(design: PostcardDesign, action: DesignAction): PostcardDesign {
   switch (action.type) {
-    case 'treatment':
-      return TREATMENTS.includes(action.treatment) && action.treatment !== design.treatment ? { ...design, treatment: action.treatment } : design
+    case 'scene':
+      return SCENES.includes(action.scene) && action.scene !== design.scene ? { ...design, scene: action.scene } : design
+    case 'frame':
+      return FRAMES.includes(action.frame) && action.frame !== design.frame ? { ...design, frame: action.frame } : design
     case 'add': {
       if (!DECORATION_KINDS.includes(action.kind) || design.decorations.length >= MAX_DECORATIONS) return design
       const slot = DEFAULT_SLOTS.find((spot) => !design.decorations.some((item) => item.x === clampPosition(spot.x, spot.y).x && item.y === clampPosition(spot.x, spot.y).y))
@@ -173,6 +168,8 @@ export function designReducer(design: PostcardDesign, action: DesignAction): Pos
       const messagePosition = samePoint(clampMessagePosition(design.message, wanted), design.messagePosition)
       return messagePosition === design.messagePosition ? design : { ...design, messagePosition }
     }
+    case 'signature':
+      return action.show === design.signature ? design : { ...design, signature: action.show }
     case 'reset':
       return INITIAL_DESIGN
   }
@@ -180,7 +177,7 @@ export function designReducer(design: PostcardDesign, action: DesignAction): Pos
 
 /** True once the child has changed anything, so closing or starting over needs a confirmation. */
 export const isDesignChanged = (design: PostcardDesign) =>
-  design.treatment !== DEFAULT_TREATMENT || design.decorations.length > 0 || design.message.length > 0
+  design.scene !== DEFAULT_SCENE || design.frame !== DEFAULT_FRAME || design.decorations.length > 0 || design.message.length > 0 || !design.signature
 
 // ---------------------------------------------------------------------------
 // Message: plain text only
@@ -205,9 +202,9 @@ export function displayMessage(raw: string): string {
 // ---------------------------------------------------------------------------
 
 export const MESSAGE_FONT_FAMILY = 'Georgia, "Times New Roman", serif'
-export const MESSAGE_FONT_SIZES = [46, 42, 38, 34, 30, 26, 22] as const
+export const MESSAGE_FONT_SIZES = [44, 40, 36, 32, 28, 25, 22] as const
 export const MESSAGE_MAX_LINES = 3
-export const MESSAGE_LINE_HEIGHT = 1.3
+export const MESSAGE_LINE_HEIGHT = 1.28
 
 /**
  * A conservative width estimate in em per character (italic serif). It never
@@ -256,7 +253,7 @@ export function wrapMessage(raw: string, maxWidth: number = MESSAGE_AREA.width):
   if (!text) return { lines: [], fontSize: MESSAGE_FONT_SIZES[0] }
   for (const fontSize of MESSAGE_FONT_SIZES) {
     const lines = wrapAt(text, fontSize, maxWidth)
-    if (lines.length <= MESSAGE_MAX_LINES) return { lines, fontSize }
+    if (lines.length <= MESSAGE_MAX_LINES && lines.length * fontSize * MESSAGE_LINE_HEIGHT <= MESSAGE_AREA.height) return { lines, fontSize }
   }
   // Unreachable with MESSAGE_MAX_LENGTH: 80 widest glyphs fit in 3 lines at the smallest size.
   const fontSize = MESSAGE_FONT_SIZES[MESSAGE_FONT_SIZES.length - 1]
@@ -311,4 +308,34 @@ export function messageLayout(design: Pick<PostcardDesign, 'message' | 'messageP
   const { x, y } = clampMessagePosition(design.message, design.messagePosition)
   const top = y - height / 2
   return { ...wrapped, x, y, lineHeight, box: { x: x - width / 2, y: top, width, height }, firstBaseline: top + wrapped.fontSize * 0.95 }
+}
+
+// ---------------------------------------------------------------------------
+// The Music Tree signature (the card's only branding)
+// ---------------------------------------------------------------------------
+
+/** The exact approved wording; the first line is italic. Never translated. */
+export const SIGNATURE_LINES = ['Grown with love and music', 'music.curigrove.com'] as const
+export const SIGNATURE_FONT_SIZES = [27, 20] as const
+/** Baselines of the two centred lines, below the lowest line an unmoved message can have. */
+export const SIGNATURE_BASELINES = [1270, 1304] as const
+export const SIGNATURE_SPACING = 1
+
+type Box = { x: number; y: number; width: number; height: number }
+/** The signature's bounds, from the same never-underestimating widths as the message. */
+export const SIGNATURE_BOX: Box = (() => {
+  const width = Math.max(...SIGNATURE_LINES.map((line, index) => textWidth(line, SIGNATURE_FONT_SIZES[index]) + line.length * SIGNATURE_SPACING))
+  const top = SIGNATURE_BASELINES[0] - SIGNATURE_FONT_SIZES[0] * 0.8
+  return { x: (CARD_WIDTH - width) / 2, y: top, width, height: SIGNATURE_BASELINES[1] + SIGNATURE_FONT_SIZES[1] * 0.3 - top }
+})()
+
+/** Shown unless switched off or the child put a sticker or the message on its spot: the child's work always wins. */
+export function signatureVisible(design: PostcardDesign): boolean {
+  if (!design.signature) return false
+  const mark = SIGNATURE_BOX
+  const clearOf = (box: Box) =>
+    box.x >= mark.x + mark.width || box.x + box.width <= mark.x || box.y >= mark.y + mark.height || box.y + box.height <= mark.y
+  const message = messageLayout(design)
+  return (message.lines.length === 0 || clearOf(message.box))
+    && design.decorations.every((item) => clearOf({ x: item.x - DECORATION_SIZE / 2, y: item.y - DECORATION_SIZE / 2, width: DECORATION_SIZE, height: DECORATION_SIZE }))
 }

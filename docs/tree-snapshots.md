@@ -140,6 +140,26 @@ partial result, no remote renderer, new dependency or image cache.
 snapshot supports composition and accessible descriptions; future renderer
 changes are not promised to reproduce identical pixels from it.
 
+## Subject capture
+
+Added for the [Postcard Studio redesign](postcard-studio.md) (accepted 2026-12-07).
+`captureTreeMemory(…, { subject: true })` returns the same captured tree on a
+transparent ground, for a card that paints its own season. The default capture
+is unchanged.
+
+- **Kept, exactly as rendered:** trunk, branches, leaves, flowers, fruits, the
+  child and the visiting friends.
+- **Left out:** page backdrop, avatar badge, the tree's winter sky, snow banks,
+  sparkles, auras and flat ground shadow, and the arrival glow.
+- **Two pictures from one scene** (1000 × 1150): `png` without the snowman,
+  `winterPng` with it. They are the same picture for a tree that has no snowman.
+- Trees in stages 1 and 2 without visiting friends are shown larger.
+- A friend in the default lower-right place stands at the edge, not in front of
+  the child. Friends the child has placed are not moved.
+
+Both kinds of capture now use the normal friend heights on phones. Before, the
+live view's small-screen rule put every unplaced friend at one height.
+
 ## Verification and evidence
 
 Synthetic data only. Focused tests (`src/memories`, 4 files, 122 tests):

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import './App.css'
 import { MusicFriends } from './components/creatures/MusicFriends'
 import { MusicTree } from './components/tree/MusicTree'
@@ -25,7 +25,6 @@ import { isCalendarDate, localCalendarDate } from './domain/localCalendarDate'
 import { countDailyPracticeRecords, MAX_DAILY_PRACTICE_RECORDS, selectDailyWater } from './domain/water'
 import type { LeafState } from './domain/leafGrowth'
 import { selectDeveloperPreviewStage } from './domain/developmentPreview'
-import { LANG_ATTRIBUTE, MESSAGES, type Locale } from './i18n/messages'
 import type { PostcardAccess } from './memories/postcards/PostcardStudio'
 
 const initialRole: AppRole = 'parent'
@@ -46,19 +45,15 @@ const showSpecialFruitCard = false
 // homeNavigation (M1.2-R1): the guest "Back to Home" control in the shared
 // topbar (Parent, Child and Teacher views). Absent for accounts.
 type HomeNavigation = { label: string; onHome: () => void }
-// growthStoryLocale (M1.3-R1): the "How your tree grows" topbar control and
-// its memory-only story overlay. Absent: App renders exactly as before. The
-// story is lazy-loaded and receives only the locale and a close callback.
-const GrowthStoryOverlay = lazy(() => import('./tutorial/GrowthStoryOverlay'))
 // hideDeveloperTools (WELCOME-DEMO-REFINE-001): set by GuestApp only. The DEV
 // stage preview is then neither rendered nor applied, so no synthetic stage
 // can be active. Absent: the DEV-only tooling is unchanged.
 // postcards (MT-E1.1): the trusted ready context from CloudApp or GuestApp,
 // forwarded to the child view's postcard entry. Absent: no entry. Withheld
 // while the DEV stage preview is active.
-type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; growthStoryLocale?: Locale; hideDeveloperTools?: boolean; postcards?: PostcardAccess }
+type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; hideDeveloperTools?: boolean; postcards?: PostcardAccess }
 
-function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools = false, postcards }: AppProps = {}) {
+function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards }: AppProps = {}) {
   const repository = useRepository()
   const punishmentSnapshot = useCallback(() => JSON.stringify(repository.getLeafPunishmentLedger()), [repository])
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
@@ -108,22 +103,6 @@ function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools
   const settingsDialogRef = useRef<HTMLDialogElement>(null)
   const settingsCloseButtonRef = useRef<HTMLButtonElement>(null)
   const settingsWasOpen = useRef(false)
-  // The overlay leaves this App, its repository, drafts and role mounted.
-  const [growthStoryOpen, setGrowthStoryOpen] = useState(false)
-  const growthStoryButtonRef = useRef<HTMLButtonElement>(null)
-  const growthStoryClosedByUser = useRef(false)
-  // Stable, so background re-renders never re-run the overlay's effects.
-  const closeGrowthStory = useCallback(() => { growthStoryClosedByUser.current = true; setGrowthStoryOpen(false) }, [])
-  // Focus returns only after an explicit close, once the overlay's cleanup has
-  // removed inert. An unmount of this App (recovery, logout, account switch,
-  // conflict, cross-tab pause) runs no close, so nothing stale is focused.
-  useEffect(() => {
-    if (growthStoryOpen || !growthStoryClosedByUser.current) return
-    growthStoryClosedByUser.current = false
-    const opener = growthStoryButtonRef.current
-    if (opener?.isConnected) opener.focus()
-  }, [growthStoryOpen])
-
   useEffect(() => startLeafPunishmentLifecycle(repository,
     (error) => setRepositoryWarning(error ?? repository.getLoadWarning())), [repository])
 
@@ -324,12 +303,7 @@ function App({ guestPanel, homeNavigation, growthStoryLocale, hideDeveloperTools
             </button>
           ))}
         </div>
-        {growthStoryLocale && <button ref={growthStoryButtonRef} type="button" className="mini-button app-growth-story-button" lang={LANG_ATTRIBUTE[growthStoryLocale]}
-          aria-haspopup="dialog" onClick={() => setGrowthStoryOpen(true)}>{MESSAGES[growthStoryLocale].growthStoryOpen}</button>}
       </header>
-      {growthStoryLocale && growthStoryOpen && <Suspense fallback={null}>
-        <GrowthStoryOverlay locale={growthStoryLocale} context="app" onClose={closeGrowthStory} />
-      </Suspense>}
 
       {role === 'parent' && guestPanel}
       {role === 'child' ? <ChildPage treeState={treeState} practiceRecords={records} homeworkItems={homeworkItems} parentRewards={parentRewards} leafState={currentLeafState} onParentRewardsChange={setParentRewards}

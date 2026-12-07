@@ -1,8 +1,8 @@
-// M1.3-R1 overlay (plan §7.2). The host keeps its App, provider, repository
-// and every draft mounted underneath; the story renders through a portal into
+// M1.3-R1 overlay (plan §7.2), opened from Welcome only. The host keeps Welcome
+// and any preserved guest session mounted underneath; the story renders through a portal into
 // its own container on <body>, so the rest of the page can be made inert.
 // Unmount cleanup never moves focus: only the host restores focus, and only
-// after an explicit close (Close, Escape, Back to my tree / Back to start).
+// after an explicit close (Close, Escape, Back to start).
 import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { MESSAGES, type Locale } from '../i18n/messages'
@@ -14,12 +14,10 @@ let mountCounter = 0
 
 export type GrowthStoryOverlayProps = {
   locale: Locale
-  /** 'app': the end action is "Back to my tree"; 'welcome': "Back to start". */
-  context: 'app' | 'welcome'
   onClose: () => void
 }
 
-export default function GrowthStoryOverlay({ locale, context, onClose }: GrowthStoryOverlayProps) {
+export default function GrowthStoryOverlay({ locale, onClose }: GrowthStoryOverlayProps) {
   const t = MESSAGES[locale]
   const [container] = useState(() => {
     const element = document.createElement('div')
@@ -36,8 +34,8 @@ export default function GrowthStoryOverlay({ locale, context, onClose }: GrowthS
     const dialog = dialogRef.current
     if (!dialog) return
     document.body.appendChild(container)
-    // Inert every other <body> child that was not inert already (App, the
-    // auth/cloud chrome, Welcome); only those are restored afterwards.
+    // Inert every other <body> child that was not inert already (Welcome, the
+    // auth chrome); only those are restored afterwards.
     const madeInert = Array.from(document.body.children).filter((element) => element !== container && !element.hasAttribute('inert'))
     for (const element of madeInert) element.setAttribute('inert', '')
     const previousOverflow = document.body.style.overflow
@@ -83,8 +81,7 @@ export default function GrowthStoryOverlay({ locale, context, onClose }: GrowthS
   return createPortal(
     <dialog ref={dialogRef} className="growth-story-overlay" aria-modal="true" aria-labelledby="growth-story-title"
       onCancel={(event) => { event.preventDefault(); closeRef.current() }}>
-      <GrowthStory locale={locale} idPrefixBase={idPrefixBase} onClose={onClose}
-        returnLabel={context === 'welcome' ? t.growthStoryReturnWelcome : t.growthStoryReturnApp} />
+      <GrowthStory locale={locale} idPrefixBase={idPrefixBase} onClose={onClose} returnLabel={t.growthStoryReturnWelcome} />
     </dialog>,
     container,
   )

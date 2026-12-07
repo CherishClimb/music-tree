@@ -20,7 +20,8 @@ describe('M1.2 message dictionary completeness (V29)', () => {
 
   it.each(['de', 'zh'] as const)('%s is translated rather than copied from English', (locale) => {
     const copied = englishKeys.filter((key) => MESSAGES[locale][key as keyof typeof MESSAGES.en] === MESSAGES.en[key as keyof typeof MESSAGES.en])
-    expect(copied).toEqual([])
+    // The German words for these two are spelled the same.
+    expect(copied).toEqual(locale === 'de' ? ['postcardSceneWinter', 'postcardTabText'] : [])
   })
 
   it.each(LOCALES)('I1 (account entry): %s has the two account-entry keys; the sign-in warning stays distinct', (locale) => {

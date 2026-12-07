@@ -5,12 +5,12 @@
 // real browser SVG/canvas export path needs separate browser evidence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  assertPainted, composeSnapshotSvg, loadLocalAsset, localizeUrls, rasterizeWithCanvas, renderTreeSnapshotPng,
-  SNAPSHOT_IMAGE_HEIGHT, SNAPSHOT_IMAGE_WIDTH, SNAPSHOT_LAYOUT_WIDTH, TreeSnapshotCancelledError, TreeSnapshotRenderError,
+  assertPainted, composeSnapshotSvg, loadLocalAsset, localizeUrls, rasterizeWithCanvas, renderTreeSnapshotPng, renderTreeSubjectPngs,
+  SNAPSHOT_IMAGE_HEIGHT, SNAPSHOT_IMAGE_WIDTH, SNAPSHOT_LAYOUT_WIDTH, SUBJECT_IMAGE_HEIGHT, SUBJECT_IMAGE_WIDTH, TreeSnapshotCancelledError, TreeSnapshotRenderError,
   type SnapshotImageEnvironment, type TemporaryUrls,
 } from './snapshotImage'
-import { SNAPSHOT_SENTINELS, snapshotData, validSnapshot } from './testing/snapshotFixtures'
-import { TreeSnapshotValidationError, type TreeSnapshot } from './treeSnapshot'
+import { SCENE_FIXTURES, SNAPSHOT_SENTINELS, snapshotData, syntheticRepository, validSnapshot } from './testing/snapshotFixtures'
+import { captureTreeSnapshot, TreeSnapshotValidationError, type TreeSnapshot } from './treeSnapshot'
 
 const ASSET = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4='
 const PNG = () => new Blob([new Uint8Array([137, 80, 78, 71, 1])], { type: 'image/png' })
@@ -111,6 +111,64 @@ describe('composition', () => {
     await renderTreeSnapshotPng(validSnapshot(), { environment })
     const prefix = (markup: string) => /id="(tree-capture-\d+-)trunkCrystal"/.exec(markup)![1]
     expect(prefix(markups[0])).not.toBe(prefix(markups[1]))
+  })
+})
+
+describe('subject: the tree for a card that paints its own season', { timeout: 30_000 }, () => {
+  const tree = (markup: string) => parse(markup).documentElement.querySelector('svg[viewBox="0 0 400 460"]')!
+  const SHAPES = 'path, circle, rect, polygon'
+  /** The artwork of one part of the tree, by path data and positions only. */
+  const shapes = (root: Element) => Array.from(root.querySelectorAll(SHAPES), (element) => ['d', 'cx', 'cy', 'r', 'x', 'y', 'points', 'transform'].map((name) => element.getAttribute(name)).join('|'))
+  const whole = async (snapshot: TreeSnapshot) => { const { environment, markups } = fakeEnvironment(); await renderTreeSnapshotPng(snapshot, { environment }); return markups[0] }
+
+  it('keeps the same tree and friends without backdrop, winter sky, ground shadow, avatar badge or arrival glow; the snowman only in the winter picture', async () => {
+    const full = await whole(validSnapshot())
+    const { environment, rasterize } = fakeEnvironment()
+    const pngs = await renderTreeSubjectPngs(validSnapshot(), { environment })
+    const [plain, winter] = rasterize.mock.calls.map(([markup]) => markup)
+    expect(rasterize).toHaveBeenCalledTimes(2)
+    expect(pngs.plain).not.toBe(pngs.winter)
+    for (const [markup, width, height] of rasterize.mock.calls) {
+      expect([width, height]).toEqual([SUBJECT_IMAGE_WIDTH, SUBJECT_IMAGE_HEIGHT])
+      const root = parse(markup).documentElement
+      expect(Array.from(root.children).map((child) => child.localName === 'g' ? child.firstElementChild!.getAttribute('viewBox') : child.localName)).toEqual(['defs', '0 0 400 460', 'image', 'image'])
+      expect(Array.from(tree(markup).children).filter((child) => child.localName === 'ellipse')).toHaveLength(0)
+      const ids = Array.from(root.querySelectorAll('[id]'), (element) => element.id)
+      for (const match of markup.matchAll(/url\(#([^)]+)\)/g)) expect(ids).toContain(match[1])
+      expect(markup).not.toMatch(/blob:|https?:\/\/(?!www\.w3\.org)|class="/)
+      for (const value of Object.values(SNAPSHOT_SENTINELS)) expect(markup).not.toContain(value)
+    }
+    // Only parts are left out; every remaining shape is the renderer's own, in its own order.
+    const all = shapes(tree(full))
+    const inOrder = (part: string[]) => { let at = 0; for (const shape of part) { at = all.indexOf(shape, at) + 1; if (at === 0) return false } return true }
+    expect(shapes(tree(winter)).length).toBeLessThan(all.length)
+    expect(inOrder(shapes(tree(winter)))).toBe(true)
+    expect(inOrder(shapes(tree(plain)))).toBe(true)
+    // The two pictures differ by the snowman and its snow only.
+    const winterTree = tree(winter)
+    const companions = winterTree.querySelectorAll('[data-winter-only]')
+    expect(companions.length).toBeGreaterThan(0)
+    for (const element of companions) element.remove()
+    expect(shapes(tree(plain))).toEqual(shapes(winterTree))
+    expect(full).not.toContain('data-winter-only')
+    expect(hosts()).toBe(0)
+    expect([...revoked].sort()).toEqual([...created].sort())
+  })
+
+  it('brings a young tree without visiting friends closer, with its foot in place', async () => {
+    const boxOf = async (snapshot: TreeSnapshot) => {
+      const { environment, rasterize } = fakeEnvironment()
+      await renderTreeSubjectPngs(snapshot, { environment })
+      return parse(rasterize.mock.calls[0][0]).documentElement.getAttribute('viewBox')!.split(' ').map(Number)
+    }
+    const { repository } = syntheticRepository(SCENE_FIXTURES['stage-1-normal'])
+    const young = captureTreeSnapshot({ kind: 'guest', status: 'ready' }, repository, { timeZone: 'UTC' })
+    const [x, y, width, height] = await boxOf(young)
+    expect(width).toBeLessThan(SNAPSHOT_LAYOUT_WIDTH)
+    expect(width / height).toBeCloseTo(SNAPSHOT_LAYOUT_WIDTH / LAYOUT_HEIGHT, 3)
+    expect((SNAPSHOT_LAYOUT_WIDTH / 2 - x) / width).toBeCloseTo(0.5, 3)
+    expect((LAYOUT_HEIGHT * 424 / 460 - y) / height).toBeCloseTo(424 / 460, 3)
+    expect(await boxOf(validSnapshot())).toEqual([0, 0, SNAPSHOT_LAYOUT_WIDTH, LAYOUT_HEIGHT])
   })
 })
 

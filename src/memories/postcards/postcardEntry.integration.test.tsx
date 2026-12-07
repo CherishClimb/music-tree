@@ -16,7 +16,7 @@ import {
   populatedSnapshot, seedContext, seedLegacy, sentinelsOf, type RecordingStorage,
 } from '../../test/fixtures/populatedContexts'
 import { SNAPSHOT_LAYOUT_WIDTH, type TemporaryUrls } from '../snapshotImage'
-import { PostcardEnvironmentContext, readBlobAsDataUrl, type PostcardEnvironment } from './postcardEnvironment'
+import { PostcardEnvironmentContext, type PostcardEnvironment, type PostcardPicture } from './postcardEnvironment'
 import type { SavePlatform } from './postcardExport'
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), onAuthStateChange: vi.fn(), signOut: vi.fn(), signInWithPassword: vi.fn(), signUp: vi.fn(), updateUser: vi.fn(), resetPasswordForEmail: vi.fn() }))
@@ -46,7 +46,7 @@ const emit = async (event: AuthChangeEvent, session: Session | null) => { await 
 let base: RecordingStorage
 let memoryCloud: ReturnType<typeof createMemoryCloud>
 let captureRaster: Mock
-let composeRaster: Mock
+let drawCard: Mock<PostcardEnvironment['drawCard']>
 let holdCapture: boolean
 let heldCaptures: (() => void)[]
 let environment: PostcardEnvironment
@@ -103,21 +103,25 @@ const openStudio = async () => {
   fireEvent.click(entry())
   return await within(studio()).findByRole('group', { name: /^Your postcard/ })
 }
-const toFinishedCard = async () => {
+const action = () => studio().querySelector<HTMLButtonElement>('.postcard-studio-header .postcard-primary')!
+const openTab = (name: string) => fireEvent.click(within(studio()).getByRole('tab', { name }))
+const toReadyCard = async () => {
   await openStudio()
+  openTab('Decor')
   fireEvent.click(within(studio()).getByRole('button', { name: 'Add Star' }))
+  openTab('Text')
   fireEvent.change(within(studio()).getByRole('textbox', { name: 'Message (optional)' }), { target: { value: 'Hello from my tree' } })
-  fireEvent.click(within(studio()).getByRole('radio', { name: 'Cozy cabin' }))
-  fireEvent.click(within(studio()).getByRole('button', { name: 'Preview card' }))
-  return await within(studio()).findByRole('img', { name: /^Your finished postcard/ })
+  openTab('Scene')
+  fireEvent.click(within(studio()).getByRole('radio', { name: 'Autumn' }))
+  await waitFor(() => expect(action().getAttribute('aria-disabled')).toBeNull())
+  expect(drawCard.mock.calls.at(-1)![0].overlay).toContain('data-scene="autumn"')
 }
-/** Adds a decoration and message, previews, downloads the PNG (MT-E1.2), returns to editing and closes (confirmed). */
+/** Adds a decoration and message, downloads the PNG and closes (confirmed). */
 const useStudio = async () => {
-  const image = await toFinishedCard()
-  fireEvent.click(within(studio()).getByRole('button', { name: 'Download PNG' }))
-  expect(downloads).toEqual([{ href: image.getAttribute('src'), download: expect.stringMatching(/^music-tree-postcard-\d{4}-\d{2}-\d{2}\.png$/) }])
+  await toReadyCard()
+  fireEvent.click(action())
+  expect(downloads).toEqual([{ href: created().at(-1), download: expect.stringMatching(/^music-tree-postcard-\d{4}-\d{2}-\d{2}\.png$/) }])
   expect(document.querySelectorAll('a[download]')).toHaveLength(0)
-  fireEvent.click(within(studio()).getByRole('button', { name: 'Back to editing' }))
   fireEvent.click(within(studio()).getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
 }
@@ -132,8 +136,11 @@ beforeEach(() => {
   downloads = []
   heldShares = []
   captureRaster = raster([137, 80, 78, 71, 1], () => holdCapture)
-  composeRaster = raster([137, 80, 78, 71, 2], () => false)
-  environment = { captureImage: { loadAsset: async () => ASSET, rasterize: captureRaster }, readAsDataUrl: readBlobAsDataUrl, rasterize: composeRaster }
+  drawCard = vi.fn(async (picture: PostcardPicture, _signal: AbortSignal | undefined, urls: TemporaryUrls) => {
+    urls.create(picture.subject)
+    return new Blob([new Uint8Array([137, 80, 78, 71, 2])], { type: 'image/png' })
+  })
+  environment = { captureImage: { loadAsset: async () => ASSET, rasterize: captureRaster }, drawCard }
   window.history.replaceState(null, '', '/')
   auth.onAuthStateChange.mockImplementation((notify) => {
     listeners.push(notify)
@@ -164,11 +171,13 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     const before = activity()
     const scopesBefore = scopes()
     await openStudio()
+    // One capture; this young tree has no snowman yet, so one picture serves every scene.
     expect(captureRaster).toHaveBeenCalledTimes(1)
     for (const value of [...sentinelsOf('A'), ...foreignSentinels('A'), ACCOUNT_A, ACCOUNT_B]) expect(studio().outerHTML).not.toContain(value)
     fireEvent.click(within(studio()).getByRole('button', { name: 'Close' }))
     await useStudio()
-    for (const [markup] of [...composeRaster.mock.calls, ...captureRaster.mock.calls]) {
+    expect(drawCard).toHaveBeenCalled()
+    for (const markup of [...drawCard.mock.calls.map(([picture]) => picture.overlay), ...captureRaster.mock.calls.map(([captured]) => captured as string)]) {
       for (const value of [...sentinelsOf('A'), ...foreignSentinels('A'), ACCOUNT_A, ACCOUNT_B]) expect(markup).not.toContain(value)
     }
     // Byte-identical A/B/guest/legacy scopes, practice payloads and backups; no cloud write.
@@ -217,8 +226,9 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     await signedIn(ACCOUNT_A)
     await steadyApp()
     await toChild()
-    await toFinishedCard()
-    fireEvent.click(within(studio()).getByRole('button', { name: 'Save to Photos' }))
+    await toReadyCard()
+    expect(action().textContent).toBe('Share & Save')
+    fireEvent.click(action())
     expect(platform.share).toHaveBeenCalledTimes(1)
     await emit('SIGNED_IN', sessionFor(ACCOUNT_B))
     await steadyApp()
@@ -228,18 +238,17 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     await act(async () => { heldShares[0]() })
     await idle()
     expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
-    expect(screen.queryByText(/The menu has closed/)).toBeNull()
     expect(activity()).toEqual(before)
     // B: a new card, then logout while B's menu is open.
     await toChild()
-    await toFinishedCard()
-    fireEvent.click(within(studio()).getByRole('button', { name: 'Save to Photos' }))
+    await toReadyCard()
+    expect(action().textContent).toBe('Share & Save')
+    fireEvent.click(action())
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
     await screen.findByRole('button', { name: /Grow my Music Tree|Continue my tree/ })
     await act(async () => { heldShares[1]() })
     await idle()
     expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
-    expect(screen.queryByText(/The menu has closed/)).toBeNull()
     expect(platform.share).toHaveBeenCalledTimes(2)
     expect(downloads).toHaveLength(0)
     expect(document.querySelectorAll('a[download]')).toHaveLength(0)
@@ -312,7 +321,7 @@ describe('guest (real AuthGate -> GuestEntry -> GuestApp -> App -> ChildPage)', 
     expect(activity()).toEqual(before)
     expect(scopes()).toEqual(scopesBefore)
     expect(memoryCloud.cloud.findMusicTreeForUser).not.toHaveBeenCalled()
-    for (const [markup] of composeRaster.mock.calls) for (const value of [...sentinelsOf('G'), ...foreignSentinels('G')]) expect(markup).not.toContain(value)
+    for (const [picture] of drawCard.mock.calls) for (const value of [...sentinelsOf('G'), ...foreignSentinels('G')]) expect(picture.overlay).not.toContain(value)
     urlsBalanced()
   })
 

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import App from '../App'
 import { RepositoryProvider, useRepository } from '../data/RepositoryProvider'
 import { CREATURE_POSITIONS_STORAGE_KEY, STORAGE_KEY } from '../data/localRepository'
-import { FEATURES } from '../featureFlags'
 import { LANG_ATTRIBUTE, MESSAGES, type Locale } from '../i18n/messages'
 import { createScopedStorage, type ScopedStorage, type StorageLike } from '../storage/scopedStorage'
 import type { PostcardAccess } from '../memories/postcards/PostcardStudio'
@@ -160,9 +159,7 @@ function GuestSession({ scope, reads, tracker, locale, onUseAccount, onHome, onL
     </main>
   }
 
-  // M1.3-R1: the growth story entry follows the tutorial flag; the safe hold suppresses it.
-  const growthStoryLocale = FEATURES.tutorial && !FEATURES.safeHold ? locale : undefined
   // WELCOME-DEMO-REFINE-001: guests never see or apply the DEV stage preview.
-  return <App key={generation} hideDeveloperTools homeNavigation={{ label: t.backToHome, onHome }} growthStoryLocale={growthStoryLocale} postcards={visible ? postcards : undefined} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
+  return <App key={generation} hideDeveloperTools homeNavigation={{ label: t.backToHome, onHome }} postcards={visible ? postcards : undefined} guestPanel={<GuestPanel tracker={tracker} locale={locale} reloadError={reloadError}
     onReloadLastSaved={() => { reloadSaved() }} onExport={exportCopy} onUseAccount={onUseAccount} />} />
 }

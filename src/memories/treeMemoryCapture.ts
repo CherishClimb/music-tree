@@ -5,19 +5,26 @@
 // with a context supplied by trusted entry code.
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useRepository } from '../data/RepositoryProvider'
-import { renderTreeSnapshotPng, throwIfCancelled, TreeSnapshotCancelledError, type SnapshotImageEnvironment } from './snapshotImage'
+import { renderTreeSnapshotPng, renderTreeSubjectPngs, throwIfCancelled, TreeSnapshotCancelledError, type SnapshotImageEnvironment } from './snapshotImage'
 import {
   assertSnapshotContextEligible, captureTreeSnapshot, TreeSnapshotContextError,
   type CaptureTreeSnapshotOptions, type TreeSnapshot, type TreeSnapshotContext, type TreeSnapshotSource,
 } from './treeSnapshot'
 
-export type TreeMemoryCapture = { readonly snapshot: TreeSnapshot; readonly png: Blob }
+export type TreeMemoryCapture = {
+  readonly snapshot: TreeSnapshot
+  readonly png: Blob
+  /** Only for a `subject` capture: the same picture with the winter-only companions. */
+  readonly winterPng?: Blob
+}
 
 export type CaptureTreeMemoryOptions = CaptureTreeSnapshotOptions & {
   signal?: AbortSignal
   /** Checked just before delivery with the context's binding key. */
   isCurrent?: (contextKey: string) => boolean
   imageEnvironment?: Partial<SnapshotImageEnvironment>
+  /** Capture the tree on a transparent ground instead of the whole winter scene. */
+  subject?: boolean
 }
 
 /**
@@ -30,10 +37,13 @@ export async function captureTreeMemory(context: TreeSnapshotContext, source: Tr
   const contextKey = assertSnapshotContextEligible(context)
   throwIfCancelled(options.signal)
   const snapshot = captureTreeSnapshot(context, source, { now: options.now, timeZone: options.timeZone })
-  const png = await renderTreeSnapshotPng(snapshot, { signal: options.signal, environment: options.imageEnvironment })
+  const imageOptions = { signal: options.signal, environment: options.imageEnvironment }
+  const picture = options.subject
+    ? await renderTreeSubjectPngs(snapshot, imageOptions).then(({ plain, winter }) => ({ png: plain, winterPng: winter }))
+    : { png: await renderTreeSnapshotPng(snapshot, imageOptions) }
   throwIfCancelled(options.signal)
   if (options.isCurrent && !options.isCurrent(contextKey)) throw new TreeSnapshotCancelledError()
-  return Object.freeze({ snapshot, png })
+  return Object.freeze({ snapshot, ...picture })
 }
 
 type Binding = { readonly source: TreeSnapshotSource; readonly context: TreeSnapshotContext; readonly key: string; active: boolean; readonly controllers: Set<AbortController> }

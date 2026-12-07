@@ -33,6 +33,19 @@
   margin: 0;
 }
 
+/* The snapshot is always laid out 620 px wide, whatever the device. The live
+   view's small-screen rule (creatures.css, max-width: 500px) would move every
+   friend to one height, so the normal slot heights are kept here. */
+.tree-snapshot-scene .creature-visitor:not([data-positioned]) { top: 60%; }
+.tree-snapshot-scene .creature-slot-upper-left:not([data-positioned]),
+.tree-snapshot-scene .creature-slot-upper-right:not([data-positioned]) { top: 36%; }
+.tree-snapshot-scene .creature-slot-lower-left:not([data-positioned]),
+.tree-snapshot-scene .creature-slot-lower-right:not([data-positioned]) { top: 70%; }
+
+/* On a card the child stays visible: the friend whose usual place is in front of
+   the child stands at the edge instead. A friend the child has placed stays put. */
+.tree-snapshot-scene[data-subject] .creature-slot-lower-right:not([data-positioned]) { right: 0; top: 79%; }
+
 .tree-snapshot-avatar {
   position: absolute;
   z-index: 4;

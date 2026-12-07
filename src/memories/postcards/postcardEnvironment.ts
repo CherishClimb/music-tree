@@ -1,6 +1,16 @@
 import { createContext, useContext } from 'react'
-import { rasterizeWithCanvas, untilCancelled, type SnapshotImageEnvironment } from '../snapshotImage'
+import { untilCancelled, type SnapshotImageEnvironment, type TemporaryUrls } from '../snapshotImage'
+import { CARD_HEIGHT, CARD_WIDTH, SUBJECT } from './postcardDesign'
 import type { SavePlatform } from './postcardExport'
+
+export type PostcardPicture = {
+  /** The painted season (a local asset). */
+  background: string
+  /** The captured tree on a transparent ground. */
+  subject: Blob
+  /** Frame, signature, message and stickers as one self-contained SVG. */
+  overlay: string
+}
 
 /**
  * The browser services the studio uses. Production uses the defaults below;
@@ -11,26 +21,50 @@ import type { SavePlatform } from './postcardExport'
 export type PostcardEnvironment = {
   /** Passed to the E0 capture unchanged (undefined in production: E0's own defaults). */
   captureImage?: Partial<SnapshotImageEnvironment>
-  /** Reads the captured PNG as a data: URL so the composed SVG is self-contained. */
-  readAsDataUrl: (blob: Blob, signal: AbortSignal | undefined) => Promise<string>
-  /** E0's single canvas rasterization. */
-  rasterize: SnapshotImageEnvironment['rasterize']
-  /** MT-E1.2: the browser facts for saving the finished card (browserSavePlatform() when absent). */
+  drawCard: (picture: PostcardPicture, signal: AbortSignal | undefined, temporaryUrls: TemporaryUrls) => Promise<Blob>
+  /** The browser facts for saving and sharing (browserSavePlatform() when absent). */
   savePlatform?: () => SavePlatform
 }
 
-export function readBlobAsDataUrl(blob: Blob, signal: AbortSignal | undefined): Promise<string> {
-  const reader = new FileReader()
-  const read = new Promise<string>((resolve, reject) => {
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('The captured image could not be read.'))
+async function loadImage(source: string, signal: AbortSignal | undefined): Promise<HTMLImageElement> {
+  const image = new Image()
+  const loaded = new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve()
+    image.onerror = () => reject(new Error('A postcard layer could not be loaded.'))
   })
-  reader.readAsDataURL(blob)
-  signal?.addEventListener('abort', () => { if (reader.readyState === FileReader.LOADING) reader.abort() }, { once: true })
-  return untilCancelled(read, signal)
+  image.src = source
+  await untilCancelled(loaded, signal)
+  if (!image.naturalWidth || !image.naturalHeight) throw new Error('A postcard layer is empty.')
+  return image
 }
 
-export const DEFAULT_POSTCARD_ENVIRONMENT: PostcardEnvironment = Object.freeze({ readAsDataUrl: readBlobAsDataUrl, rasterize: rasterizeWithCanvas })
+/**
+ * Draws the three layers at the live card's own geometry. They are drawn one
+ * by one instead of as images nested in one SVG, which Safari may paint
+ * before the nested pictures are decoded.
+ */
+export const drawCardWithCanvas: PostcardEnvironment['drawCard'] = async ({ background, subject, overlay }, signal, temporaryUrls) => {
+  const sources = [background, temporaryUrls.create(subject), temporaryUrls.create(new Blob([overlay], { type: 'image/svg+xml;charset=utf-8' }))]
+  const [back, tree, front] = await Promise.all(sources.map((source) => loadImage(source, signal)))
+  const canvas = document.createElement('canvas')
+  canvas.width = CARD_WIDTH
+  canvas.height = CARD_HEIGHT
+  try {
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('Drawing is not available in this browser.')
+    context.drawImage(back, 0, 0, CARD_WIDTH, CARD_HEIGHT)
+    context.drawImage(tree, SUBJECT.x, SUBJECT.y, SUBJECT.width, SUBJECT.height)
+    context.drawImage(front, 0, 0, CARD_WIDTH, CARD_HEIGHT)
+    const png = await untilCancelled(new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png')), signal)
+    if (!png) throw new Error('The postcard could not be encoded.')
+    return png
+  } finally {
+    canvas.width = 0
+    canvas.height = 0
+  }
+}
+
+export const DEFAULT_POSTCARD_ENVIRONMENT: PostcardEnvironment = Object.freeze({ drawCard: drawCardWithCanvas })
 
 export const PostcardEnvironmentContext = createContext<PostcardEnvironment>(DEFAULT_POSTCARD_ENVIRONMENT)
 export const usePostcardEnvironment = () => useContext(PostcardEnvironmentContext)

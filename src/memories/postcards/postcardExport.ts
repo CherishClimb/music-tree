@@ -1,11 +1,11 @@
-// MT-E1.2: saving the finished postcard as a local picture.
+// Saving and sharing the finished postcard.
 //
-// Exports exactly the PNG Blob that composePostcardPng produced for the
-// preview: nothing is recomposed, recaptured or changed. A website cannot
-// write into the photo library itself, so the routes are: a plain download
-// (desktop, Android) and, on iPhone/iPad only, the system menu whose
-// "Save Image" entry puts the picture into Photos. Nothing here stores
-// anything, makes a network request or reports a save it cannot observe.
+// Exports exactly the PNG Blob that composePostcardPng produced: nothing is
+// recaptured or changed. Phones and tablets that can share this file get the
+// system menu, which both saves to Photos and shares through the family's own
+// apps; everything else gets a plain download. Only the picture is handed
+// over, never text, a link or a recipient. Nothing here stores anything, makes
+// a network request or reports a save or delivery it cannot observe.
 
 export const POSTCARD_MIME_TYPE = 'image/png'
 
@@ -51,25 +51,18 @@ export function postcardFile(png: Blob, fileName: string): File {
   return new File([png], fileName, { type: POSTCARD_MIME_TYPE })
 }
 
-export type SaveRoutes = {
-  /** Offer "Save to Photos" through the system menu (iPhone/iPad with file sharing only). */
-  photosMenu: boolean
-  /** A phone or tablet: show the press-and-hold hint and phone wording after a download. */
-  touch: boolean
-}
-
 export function isAppleTouchDevice(platform: SavePlatform): boolean {
   return /\b(iPad|iPhone|iPod)\b/.test(platform.userAgent) || (platform.platform === 'MacIntel' && platform.maxTouchPoints > 1)
 }
 
-/** Decides the offered routes for this file. Every capability check fails closed. */
-export function detectSaveRoutes(file: File, platform: SavePlatform): SaveRoutes {
-  const apple = isAppleTouchDevice(platform)
-  let photosMenu = false
-  if (apple && typeof platform.share === 'function' && typeof platform.canShare === 'function') {
-    try { photosMenu = platform.canShare({ files: [file] }) === true } catch { photosMenu = false }
-  }
-  return { photosMenu, touch: apple || platform.coarsePointer }
+/** 'share' only on a phone or tablet whose browser can share a PNG file; every check fails closed to the download. */
+export type SaveRoute = 'share' | 'download'
+export function detectSaveRoute(platform: SavePlatform): SaveRoute {
+  if (!(isAppleTouchDevice(platform) || platform.coarsePointer)) return 'download'
+  if (typeof platform.share !== 'function' || typeof platform.canShare !== 'function') return 'download'
+  // Browsers decide by type and name, so a stand-in answers before the card is composed.
+  const probe = new File([new Uint8Array([137, 80, 78, 71])], postcardFileName(), { type: POSTCARD_MIME_TYPE })
+  try { return platform.canShare({ files: [probe] }) === true ? 'share' : 'download' } catch { return 'download' }
 }
 
 /**
@@ -98,15 +91,15 @@ export type SystemMenuResult = 'closed' | 'cancelled'
  * Opens the system menu with the postcard file. Must be called directly in the
  * click handler: the menu is requested synchronously (before the first await).
  * 'closed' only means the menu closed normally; it does not prove that the
- * user chose "Save Image". Rejects with PostcardSaveError on any other failure.
+ * user chose "Save Image" or that an app sent the picture. Rejects with PostcardSaveError on any other failure.
  */
-export async function openSystemSaveMenu(file: File, platform: SavePlatform): Promise<SystemMenuResult> {
+export async function openSystemMenu(file: File, platform: SavePlatform): Promise<SystemMenuResult> {
   if (typeof platform.share !== 'function') throw new PostcardSaveError('The system menu is not available.')
   try {
     await platform.share({ files: [file] })
     return 'closed'
   } catch (error) {
     if ((error as { name?: unknown } | null)?.name === 'AbortError') return 'cancelled'
-    throw new PostcardSaveError('The system menu could not save the postcard.', { cause: error })
+    throw new PostcardSaveError('The system menu could not take the postcard.', { cause: error })
   }
 }

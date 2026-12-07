@@ -20,6 +20,10 @@ export const SNAPSHOT_IMAGE_HEIGHT = 920
 /** index.css: `.child-tree-scene .music-tree { width: min(100%, 620px) }`, the live desktop tree. */
 export const SNAPSHOT_LAYOUT_WIDTH = 620
 
+/** The tree on its own (renderTreeSubjectPngs): the same proportions, sized for a 1000-unit-wide card. */
+export const SUBJECT_IMAGE_WIDTH = 1000
+export const SUBJECT_IMAGE_HEIGHT = 1150
+
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 /** .creature-arrival::before in creatures.css (a drift test compares them). */
@@ -83,6 +87,28 @@ export function untilCancelled<T>(promise: Promise<T>, signal: AbortSignal | und
  * there is no partial or blank success and no fallback tree.
  */
 export async function renderTreeSnapshotPng(snapshot: TreeSnapshot, options: RenderTreeSnapshotPngOptions = {}): Promise<Blob> {
+  return renderSnapshot(snapshot, options, (scene, parts, rasterize) => rasterize(composeSnapshotSvg(scene, parts), SNAPSHOT_IMAGE_WIDTH, SNAPSHOT_IMAGE_HEIGHT))
+}
+
+/**
+ * The same captured tree, leaves, flowers, fruits, child and visiting friends
+ * on a transparent ground, for a card that paints its own season. `plain`
+ * leaves out the winter-only companions (snowman, snow mound); `winter` keeps
+ * them. Both come from one rendered scene.
+ */
+export async function renderTreeSubjectPngs(snapshot: TreeSnapshot, options: RenderTreeSnapshotPngOptions = {}): Promise<{ plain: Blob; winter: Blob }> {
+  return renderSnapshot(snapshot, options, async (scene, parts, rasterize) => {
+    scene.dataset.subject = ''
+    const markup = composeSubjectSvgs(scene, { ...parts, zoom: subjectZoom(snapshot) })
+    const plain = await rasterize(markup.plain, SUBJECT_IMAGE_WIDTH, SUBJECT_IMAGE_HEIGHT)
+    return { plain, winter: markup.winter === markup.plain ? plain : await rasterize(markup.winter, SUBJECT_IMAGE_WIDTH, SUBJECT_IMAGE_HEIGHT) }
+  })
+}
+
+type SceneParts = { prefix: string; assets: ReadonlyMap<string, string> }
+type Rasterize = (markup: string, width: number, height: number) => Promise<Blob>
+
+async function renderSnapshot<Result>(snapshot: TreeSnapshot, options: RenderTreeSnapshotPngOptions, draw: (scene: HTMLElement, parts: SceneParts, rasterize: Rasterize) => Promise<Result>): Promise<Result> {
   const { signal } = options
   const checked = validateTreeSnapshot(snapshot)
   const environment: SnapshotImageEnvironment = {
@@ -118,11 +144,12 @@ export async function renderTreeSnapshotPng(snapshot: TreeSnapshot, options: Ren
       if (!assets.has(source)) assets.set(source, await untilCancelled(environment.loadAsset(new URL(source, doc.baseURI).href, signal), signal))
     }
     throwIfCancelled(signal)
-    const markup = composeSnapshotSvg(scene, { prefix, assets })
-    const png = await untilCancelled(environment.rasterize(markup, SNAPSHOT_IMAGE_WIDTH, SNAPSHOT_IMAGE_HEIGHT, signal, temporaryUrls), signal)
-    throwIfCancelled(signal)
-    if (!(png instanceof Blob) || png.size === 0 || png.type !== 'image/png') throw new TreeSnapshotRenderError('The snapshot image is empty.')
-    return png
+    return await draw(scene, { prefix, assets }, async (markup, width, height) => {
+      const png = await untilCancelled(environment.rasterize(markup, width, height, signal, temporaryUrls), signal)
+      throwIfCancelled(signal)
+      if (!(png instanceof Blob) || png.size === 0 || png.type !== 'image/png') throw new TreeSnapshotRenderError('The snapshot image is empty.')
+      return png
+    })
   } catch (error) {
     if (error instanceof TreeSnapshotCancelledError || error instanceof TreeSnapshotRenderError) throw error
     if (signal?.aborted) throw new TreeSnapshotCancelledError()
@@ -147,7 +174,38 @@ const round = (value: number) => +value.toFixed(3)
  * their laid-out positions. Throws if the scene has no layout or a paint
  * reference cannot be resolved inside the document.
  */
-export function composeSnapshotSvg(scene: HTMLElement, { prefix, assets }: { prefix: string; assets: ReadonlyMap<string, string> }): string {
+export function composeSnapshotSvg(scene: HTMLElement, parts: SceneParts): string {
+  return new XMLSerializer().serializeToString(composeScene(scene, parts))
+}
+
+/**
+ * The live renderer's own winter setting: its sky and snow banks, sparkles,
+ * and the top-level auras and flat ground shadow. Everything else is the tree.
+ */
+const TREE_SETTING = '.storybook-winter-background, .winter-sparkles, :scope > ellipse'
+const WINTER_COMPANIONS = '.snow-buddy, .snow-hide'
+/** Young trees fill little of the frame; they come closer unless a visiting friend could be cut off. */
+const YOUNG_TREE_ZOOM: Partial<Record<number, number>> = { 1: 1.32, 2: 1.16 }
+const subjectZoom = (snapshot: TreeSnapshot) => snapshot.creatures.visitors.length === 0 ? YOUNG_TREE_ZOOM[snapshot.tree.stage] ?? 1 : 1
+
+export function composeSubjectSvgs(scene: HTMLElement, { zoom = 1, ...parts }: SceneParts & { zoom?: number }): { plain: string; winter: string } {
+  const composite = composeScene(scene, parts, true)
+  composite.setAttribute('width', String(SUBJECT_IMAGE_WIDTH))
+  composite.setAttribute('height', String(SUBJECT_IMAGE_HEIGHT))
+  if (zoom > 1) {
+    // Closer around the foot of the trunk (200, 424 in the tree's 400 x 460 units), which stays in place.
+    const [, , width, height] = composite.getAttribute('viewBox')!.split(' ').map(Number)
+    composite.setAttribute('viewBox', [width * 0.5 * (1 - 1 / zoom), height * 424 / 460 * (1 - 1 / zoom), width / zoom, height / zoom].map(round).join(' '))
+  }
+  const serializer = new XMLSerializer()
+  const winter = serializer.serializeToString(composite)
+  const companions = composite.querySelectorAll('[data-winter-only]')
+  if (companions.length === 0) return { plain: winter, winter }
+  for (const element of companions) element.remove()
+  return { plain: serializer.serializeToString(composite), winter }
+}
+
+function composeScene(scene: HTMLElement, { prefix, assets }: SceneParts, subjectOnly = false): SVGSVGElement {
   const doc = scene.ownerDocument
   const sceneRect = scene.getBoundingClientRect()
   if (!(sceneRect.width > 0 && sceneRect.height > 0)) throw new TreeSnapshotRenderError('The snapshot scene has no layout.')
@@ -169,14 +227,14 @@ export function composeSnapshotSvg(scene: HTMLElement, { prefix, assets }: { pre
   const defs = doc.createElementNS(SVG_NS, 'defs')
   composite.append(defs)
 
-  composite.append(styledLayer(backdrop, relative(backdrop)))
-  composite.append(styledLayer(tree, relative(tree)))
+  if (!subjectOnly) composite.append(styledLayer(backdrop, relative(backdrop)))
+  composite.append(styledLayer(tree, relative(tree), subjectOnly))
   let halo = 0
   for (const visitor of scene.querySelectorAll<HTMLElement>('[data-snapshot-layer="world"] .creature-visitor')) {
     const image = visitor.querySelector('img')
     const data = assets.get(image?.getAttribute('src') ?? '')
     if (!image || !data) throw new TreeSnapshotRenderError('A visiting friend\'s artwork is missing.')
-    if (visitor.dataset.arriving === 'true') composite.append(arrivalHalo(doc, defs, `${prefix}arrival-halo-${++halo}`, relative(visitor)))
+    if (!subjectOnly && visitor.dataset.arriving === 'true') composite.append(arrivalHalo(doc, defs, `${prefix}arrival-halo-${++halo}`, relative(visitor)))
     const rect = relative(image)
     const element = doc.createElementNS(SVG_NS, 'image')
     element.setAttribute('href', data)
@@ -185,7 +243,7 @@ export function composeSnapshotSvg(scene: HTMLElement, { prefix, assets }: { pre
     element.setAttribute('preserveAspectRatio', 'xMidYMid meet')
     composite.append(element)
   }
-  composite.append(styledLayer(avatar, relative(avatar)))
+  if (!subjectOnly) composite.append(styledLayer(avatar, relative(avatar)))
 
   // Every url(#…) must name an element inside this one document.
   const ids = new Set(Array.from(composite.querySelectorAll('[id]'), (element) => element.id))
@@ -196,7 +254,7 @@ export function composeSnapshotSvg(scene: HTMLElement, { prefix, assets }: { pre
       if (attribute.value.includes('url(')) element.setAttribute(attribute.name, localizeUrls(attribute.value, ids))
     }
   }
-  return new XMLSerializer().serializeToString(composite)
+  return composite
 }
 
 function arrivalHalo(doc: Document, defs: SVGDefsElement, id: string, box: Rect) {
@@ -239,11 +297,14 @@ const LAYER_ATTRIBUTES_TO_DROP = ['class', 'style', 'role', 'tabindex', 'focusab
  * laid-out rectangle. The root's own filter/opacity (for example the tree's
  * drop shadow) moves to a wrapper group, which SVG applies like CSS does.
  */
-function styledLayer(source: SVGSVGElement, rect: Rect): SVGGElement {
+function styledLayer(source: SVGSVGElement, rect: Rect, subjectOnly = false): SVGGElement {
   const doc = source.ownerDocument
   const view = doc.defaultView
   if (!view) throw new TreeSnapshotRenderError('The snapshot scene is not attached to a window.')
   const clone = source.cloneNode(true) as SVGSVGElement
+  // The clone still has its classes here; the walk below needs both trees in step, so the setting goes afterwards.
+  const setting = subjectOnly ? Array.from(clone.querySelectorAll(TREE_SETTING)) : []
+  if (subjectOnly) for (const element of clone.querySelectorAll(WINTER_COMPANIONS)) element.setAttribute('data-winter-only', '')
   const computed = (element: Element) => view.getComputedStyle(element)
   const walk = (original: Element, copy: Element, parent: CSSStyleDeclaration | null) => {
     const style = computed(original)
@@ -268,6 +329,7 @@ function styledLayer(source: SVGSVGElement, rect: Rect): SVGGElement {
     for (let index = 0; index < original.children.length; index += 1) walk(original.children[index], copy.children[index], style)
   }
   walk(source, clone, null)
+  for (const element of setting) element.remove()
   for (const name of LAYER_ATTRIBUTES_TO_DROP) if (name !== 'style') clone.removeAttribute(name)
   clone.setAttribute('x', String(rect.x)); clone.setAttribute('y', String(rect.y))
   clone.setAttribute('width', String(rect.width)); clone.setAttribute('height', String(rect.height))
