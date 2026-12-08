@@ -11,6 +11,8 @@ import { CreatureIllustration } from '../components/creatures/CreatureIllustrati
 import { MusicTree } from '../components/tree/MusicTree'
 import { TreeStageTransition } from '../components/tree/TreeStageTransition'
 import '../components/creatures/creatures.css'
+import { localCalendarDate } from '../domain/localCalendarDate'
+import { seasonOf } from '../domain/season'
 import { TREE_STAGE_BLUEPRINTS } from '../domain/treeStageBlueprints'
 import { formatMessage, LANG_ATTRIBUTE, MESSAGES, type Locale, type Messages } from '../i18n/messages'
 import {
@@ -143,6 +145,8 @@ export type GrowthStoryProps = {
 export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: GrowthStoryProps) {
   const t = MESSAGES[locale]
   const [run, setRun] = useState(() => startRun(0, t))
+  // The real season when the demo opens, not the pretend date's: one palette throughout.
+  const [leafSeason] = useState(() => seasonOf(localCalendarDate()))
   const [index, setIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
   // Re-renders once a prefetched scene is ready.
@@ -283,7 +287,7 @@ export function GrowthStory({ locale, returnLabel, idPrefixBase, onClose }: Grow
       {slots.map(({ frame, slot }) => {
         const leaving = display.outgoing?.slot === slot
         return <div key={slot} className={`growth-story-tree${leaving ? ' growth-story-leaving' : display.outgoing ? ' growth-story-entering' : ''}`} data-slot={slot} data-day={frame.day}>
-          <MusicTree treeState={frame.visualTree} stage={frame.stage} parentRewards={frame.parentRewards} idPrefix={`${idPrefixBase}${slot}-`} />
+          <MusicTree treeState={frame.visualTree} stage={frame.stage} parentRewards={frame.parentRewards} idPrefix={`${idPrefixBase}${slot}-`} leafSeason={leafSeason} />
         </div>
       })}
       {display.outgoing && <svg className="growth-story-transition" viewBox="0 0 320 300">

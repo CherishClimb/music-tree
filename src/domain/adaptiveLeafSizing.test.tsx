@@ -3,6 +3,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { TreeLeaves } from '../components/tree/TreeLeaves'
+import { withOriginalLeafColors } from '../test/fixtures/originalLeafColors'
 import { selectLeafState } from './leafGrowth'
 import { adaptiveLeafScale, BRANCH_CURVES, branchPoint, createLeafRenderPlan, generatedLeafSequence, MIN_LEAF_SCALE, VISUAL_CAPACITY, visualCapacity, type LeafRenderPlan } from './leafRendering'
 import { REWARD_FRUIT_SLOTS } from './parentReward'
@@ -238,13 +239,13 @@ const HEAD_DIGESTS_AT_OR_BELOW_CAPACITY: Record<TreeStage, string> = {
 }
 
 describe('unchanged trees at or below capacity', () => {
-  it.each(STAGES)('Stage %i markup for 0..C leaves is byte-identical to the HEAD renderer', async (stage) => {
+  it.each(STAGES.flatMap((stage) => (['spring', 'summer', 'autumn', 'winter'] as const).map((season) => [stage, season] as const)))('Stage %i markup for 0..C leaves in %s is byte-identical to the HEAD renderer except for the palette', async (stage, season) => {
     let markup = ''
     for (let count = 0; count <= CAPACITY[stage]; count += 1) for (const idPrefix of ['', 'welcome-scene-']) for (const select of [false, true]) {
-      markup += renderToStaticMarkup(<svg><TreeLeaves stage={stage} leafCount={count} idPrefix={idPrefix} onLeafSelect={select ? () => {} : undefined} /></svg>) + '\n'
+      markup += renderToStaticMarkup(<svg><TreeLeaves stage={stage} leafCount={count} idPrefix={idPrefix} leafSeason={season} onLeafSelect={select ? () => {} : undefined} /></svg>) + '\n'
     }
     expect(markup).not.toContain('matrix(')
     expect(markup).not.toContain('leaf-hit-target')
-    expect(await sha256(markup)).toBe(HEAD_DIGESTS_AT_OR_BELOW_CAPACITY[stage])
+    expect(await sha256(withOriginalLeafColors(markup, season))).toBe(HEAD_DIGESTS_AT_OR_BELOW_CAPACITY[stage])
   })
 })

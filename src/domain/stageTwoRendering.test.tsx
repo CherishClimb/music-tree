@@ -6,11 +6,13 @@ import { createMusicFruitRenderPlan } from './fruitRendering'
 import { createLeafRenderPlan } from './leafRendering'
 import { TREE_STAGE_BLUEPRINTS, type TreeStage } from './treeStageBlueprints'
 import { createDemoState, createLocalRepository, derivePracticeStats, STORAGE_KEY } from '../data/localRepository'
+import { withOriginalLeafColors } from '../test/fixtures/originalLeafColors'
 
 const svgDigest = async (markup: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(markup)))].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 
 const treeState = { ...createInitialTreeState(), leafCount: 29, flowerCount: 12, glowLevel: 5, fruitCount: 5 }
-const render = (stage: TreeStage, fruitCount = 5) => renderToStaticMarkup(<MusicTree treeState={{ ...treeState, stage, fruitCount }} />)
+// Seasonal leaf colours are put back to the original ones, so the digests below do not depend on today's date.
+const render = (stage: TreeStage, fruitCount = 5) => withOriginalLeafColors(renderToStaticMarkup(<MusicTree treeState={{ ...treeState, stage, fruitCount }} leafSeason="winter" />), 'winter')
 
 // Removes each balanced <g class="name" ...>...</g> element from static markup.
 const withoutGroups = (markup: string, classNames: string[]) => {

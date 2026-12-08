@@ -1,7 +1,9 @@
 import { Fragment } from 'react'
 import { createLeafRenderPlan } from '../../domain/leafRendering'
+import type { Season } from '../../domain/season'
 import type { TreeStage } from '../../domain/treeStageBlueprints'
 import { MusicLeaf } from './MusicLeaf'
+import { useSeason } from './useSeason'
 
 type TreeLeavesProps = {
   stage: TreeStage
@@ -9,13 +11,16 @@ type TreeLeavesProps = {
   onLeafSelect?: (slotId: string) => void
   // MusicTree's optional SVG namespace, applied to every leaf gradient.
   idPrefix?: string
+  // A fixed leaf season; without one the leaves follow today's local date.
+  leafSeason?: Season
 }
 
 // Scales a leaf (stem, attachment and blade) about its own branch attachment point,
 // leaving MusicLeaf's own translate/rotate transform untouched.
 const scaleAbout = (x: number, y: number, scale: number) => `matrix(${scale} 0 0 ${scale} ${+(x * (1 - scale)).toFixed(3)} ${+(y * (1 - scale)).toFixed(3)})`
 
-export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '' }: TreeLeavesProps) {
+export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '', leafSeason }: TreeLeavesProps) {
+  const season = useSeason(leafSeason)
   const plan = createLeafRenderPlan(stage, leafCount)
   const scale = plan.leafScale
 
@@ -31,6 +36,7 @@ export function TreeLeaves({ stage, leafCount, onLeafSelect, idPrefix = '' }: Tr
             slotId={slot.id}
             branchId={slot.branchId}
             variant={slot.color}
+            season={season}
             size={slot.size}
             rotation={slot.rotation}
             x={slot.x}

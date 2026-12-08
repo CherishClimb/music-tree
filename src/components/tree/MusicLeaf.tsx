@@ -1,3 +1,4 @@
+import { SEASONAL_LEAF_PALETTE, type Season } from '../../domain/season'
 import type { LeafColor } from '../../domain/treeStageBlueprints'
 
 type MusicLeafProps = {
@@ -5,6 +6,7 @@ type MusicLeafProps = {
   slotId: string
   branchId: string
   variant: LeafColor
+  season: Season
   size: 'medium' | 'large'
   rotation: number
   x: number
@@ -19,21 +21,14 @@ type MusicLeafProps = {
   hitScale?: number
 }
 
-const variantColors: Record<LeafColor, { deep: string; mid: string; light: string }> = {
-  blue: { deep: '#4d8fd0', mid: '#8ed4f4', light: '#e8fbff' },
-  turquoise: { deep: '#278f9f', mid: '#69d5d5', light: '#e1fffb' },
-  lavender: { deep: '#8068b8', mid: '#b9a5e7', light: '#f3ebff' },
-  pink: { deep: '#b96e9f', mid: '#e5a7cc', light: '#fff0f8' },
-}
-
 const sizeMap = { medium: 18.5, large: 23.5 } as const
 // Drawn touch radius (crown units) for a scaled interactive leaf. A scaled newest leaf is
 // always >= 35.96 from every drawable Music Fruit centre, so 13.5 never reaches the fruit's
 // 22-unit target (Music Fruit is drawn below the leaves; reward fruit is drawn above them).
 const LEAF_HIT_RADIUS = 13.5
 
-export function MusicLeaf({ id, slotId, branchId, variant, size, rotation, x, y, attachmentX, attachmentY, onSelect, idPrefix = '', hitScale }: MusicLeafProps) {
-  const colors = variantColors[variant]
+export function MusicLeaf({ id, slotId, branchId, variant, season, size, rotation, x, y, attachmentX, attachmentY, onSelect, idPrefix = '', hitScale }: MusicLeafProps) {
+  const colors = SEASONAL_LEAF_PALETTE[season][variant]
   const leafSize = sizeMap[size]
   const gradientId = `${idPrefix}leaf-gradient-${id}`
   const engravedNote = ['leaf_slot_03', 'leaf_slot_08', 'leaf_slot_13'].includes(slotId)

@@ -87,7 +87,7 @@ const signedIn = async (userId: string | null) => {
 }
 const idle = async (ms = 50) => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) }) }
 const steadyApp = async () => {
-  await screen.findByRole('heading', { name: 'Magical winter practice' })
+  await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })
   await waitFor(() => expect(screen.queryByText('Saving to cloud...')).toBeNull())
   await idle()
 }

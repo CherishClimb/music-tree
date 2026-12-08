@@ -11,13 +11,15 @@
 import { useState } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { WelcomeScreen } from './WelcomeScreen'
 import { GuestPanel } from '../guest/GuestStatus'
 import { createSaveTracker } from '../guest/saveTracker'
 import { LoginReturn } from '../guest/GuestEntry'
 import { detectLocale, LANG_ATTRIBUTE, LOCALES, MESSAGES, type Locale } from '../i18n/messages'
 
+// The first load of the lazy scene can outlast findByRole's 1 s on a busy machine. Timing only.
+beforeAll(async () => { await import('./WelcomeScene') }, 30_000)
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 type HarnessProps = { initial?: Locale; storageAvailable?: boolean; guestExists?: boolean; saveFailed?: boolean; focusHeading?: boolean

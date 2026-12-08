@@ -49,7 +49,7 @@ describe('Guest Parent: no developer preview (WELCOME-DEMO-REFINE-001)', () => {
 
   it('the real guest chain (GuestApp -> App) renders no preview controls, hint or override, even in DEV', async () => {
     render(<GuestApp base={createMemoryStorage()} tracker={createSaveTracker()} locale="en" onUseAccount={vi.fn()} onHome={vi.fn()} />)
-    expect(screen.getByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect(screen.getByText('Parent view')).toBeTruthy()
     expectNoPreview()
     // Normal Parent settings and sections stay available.

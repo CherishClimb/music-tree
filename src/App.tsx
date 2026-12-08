@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import './App.css'
 import { MusicFriends } from './components/creatures/MusicFriends'
 import { MusicTree } from './components/tree/MusicTree'
+import { useSeason } from './components/tree/useSeason'
 import { useRepository } from './data/RepositoryProvider'
 import { startLeafPunishmentLifecycle } from './data/leafPunishmentLifecycle'
 import { createInitialTreeState } from './domain/treeGrowthEngine'
@@ -59,6 +60,7 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
   // The snapshot is read-only; lifecycle mutations run in the effect below.
   useSyncExternalStore(repository.subscribeToPersistence, punishmentSnapshot, punishmentSnapshot)
+  const season = useSeason()
   const [role, setRole] = useState<AppRole>(initialRole)
   const [treeState, setTreeState] = useState<TreeState>(() => ({
     ...createInitialTreeState(),
@@ -289,7 +291,7 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
         {homeNavigation && <button type="button" className="app-home-button" onClick={homeNavigation.onHome}><span aria-hidden="true">← </span>{homeNavigation.label}</button>}
         <div>
           <p className="eyebrow">Music Tree</p>
-          <h1>Magical winter practice</h1>
+          <h1>Magical {season} practice</h1>
         </div>
         <div className="role-switcher" aria-label="Role selector">
           {roleOptions.map((option) => (

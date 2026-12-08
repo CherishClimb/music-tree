@@ -7,6 +7,7 @@ import { TreeStageTransition } from './TreeStageTransition'
 import { TreeSceneCompanions } from './TreeSceneCompanions'
 import { ParentRewardFruits } from './ParentRewardFruits'
 import type { ParentReward } from '../../domain/parentReward'
+import type { Season } from '../../domain/season'
 
 type MusicTreeProps = {
   treeState: TreeState
@@ -21,11 +22,13 @@ type MusicTreeProps = {
   // Optional per-instance SVG namespace (M1.2-R1, shared with M1.3-R1 §9.2).
   // Empty (the default) keeps today's markup byte-identical.
   idPrefix?: string
+  // Leaf colours of one fixed season (postcards, demo). Without it they follow today's local date.
+  leafSeason?: Season
 }
 
 const ID_PREFIX_PATTERN = /^[a-z][a-z0-9-]*-$/
 
-export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect, idPrefix = '' }: MusicTreeProps) {
+export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect, idPrefix = '', leafSeason }: MusicTreeProps) {
   // All callers are internal, so an unsafe prefix is a programming error.
   if (idPrefix !== '' && !ID_PREFIX_PATTERN.test(idPrefix)) throw new Error(`Invalid MusicTree idPrefix: ${idPrefix}`)
   const renderStage = stage ?? (Math.min(5, Math.max(1, treeState.stage)) as TreeStage)
@@ -93,7 +96,7 @@ export function MusicTree({ treeState, stage, developerPreview = false, onLeafSe
 
       <g transform={structureTransform}>
         <TreeStructure stage={renderStage} flowerCount={treeState.flowerCount} fruitCount={treeState.fruitCount} crownTransform={crownTransform} onFlowerSelect={onFlowerSelect} onFruitSelect={onFruitSelect} />
-        <g transform={crownTransform}><TreeLeaves stage={renderStage} leafCount={treeState.leafCount} onLeafSelect={onLeafSelect} idPrefix={idPrefix} /></g>
+        <g transform={crownTransform}><TreeLeaves stage={renderStage} leafCount={treeState.leafCount} onLeafSelect={onLeafSelect} idPrefix={idPrefix} leafSeason={leafSeason} /></g>
         <g transform={crownTransform}><ParentRewardFruits rewards={parentRewards} onSelect={onParentRewardSelect} /></g>
       </g>
 

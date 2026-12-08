@@ -50,7 +50,7 @@ const sessionFor = (id: string): Session => ({
 })
 let listeners: ((event: AuthChangeEvent, session: Session | null) => void)[] = []
 const emit = async (event: AuthChangeEvent, session: Session | null) => { await act(async () => { for (const notify of listeners) notify(event, session) }) }
-const APP_HEADING = { name: 'Magical winter practice' }
+const APP_HEADING = { name: /^Magical (spring|summer|autumn|winter) practice$/ }
 const WELCOME_HEADING = { name: 'A Music Tree, waiting just for you' }
 const SAVED_TEXT = 'Saved on this browser only. Clearing browser data removes it.'
 const NOT_SAVED_TEXT = 'Not saved — browser storage is full or unavailable.'

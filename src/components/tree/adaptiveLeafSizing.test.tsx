@@ -94,7 +94,7 @@ describe('touch target and fruit controls', () => {
 })
 
 describe('MusicLeaf hit scale', () => {
-  const props = { id: 'leaf_slot_01', slotId: 'leaf_slot_01', branchId: 'branch_left_main', variant: 'blue' as const, size: 'medium' as const, rotation: 10, x: 120, y: 140, attachmentX: 130, attachmentY: 156 }
+  const props = { id: 'leaf_slot_01', slotId: 'leaf_slot_01', branchId: 'branch_left_main', variant: 'blue' as const, season: 'winter' as const, size: 'medium' as const, rotation: 10, x: 120, y: 140, attachmentX: 130, attachmentY: 156 }
   it('keeps existing markup when not scaled or not interactive', () => {
     const onSelect = () => {}
     const plain = renderToStaticMarkup(<svg><MusicLeaf {...props} onSelect={onSelect} /></svg>)

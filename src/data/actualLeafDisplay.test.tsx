@@ -101,7 +101,7 @@ describe('actual remaining leaf display', () => {
     act(() => { vi.advanceTimersByTime(3 * 86_400_000) })
     expectChildBalance(view.container, 6)
     expect(repository.getLeafState().earnedLeafCount).toBe(16)
-    expect(vi.getTimerCount()).toBe(1)
+    expect(vi.getTimerCount()).toBe(1 + 2) // Leaf loss, plus the title and the tree keeping their season current.
   })
 
   it.each([3, 16])('restores only deducted foliage after a correction with %i initial leaves', (earned) => {

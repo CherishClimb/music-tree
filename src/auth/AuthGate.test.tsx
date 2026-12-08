@@ -66,23 +66,23 @@ describe('Music Tree authentication boundary', () => {
     mount()
     expect(screen.getByRole('status').textContent).toContain('Loading Music Tree')
     expect(screen.queryByLabelText('Email')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
     await act(async () => { resolveSession({ data: { session: null }, error: null }) })
     expect(screen.getByLabelText('Email')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Log in' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
   })
 
   it('restores the persisted session on mount and again after a page remount', async () => {
     auth.getSession.mockResolvedValue({ data: { session }, error: null })
     const first = mount()
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect(screen.queryByLabelText('Email')).toBeNull()
     first.unmount()
     expect(unsubscribe).toHaveBeenCalledTimes(1)
     mount()
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect(auth.getSession).toHaveBeenCalledTimes(2)
     expect(auth.signInWithPassword).not.toHaveBeenCalled()
   })
@@ -96,7 +96,7 @@ describe('Music Tree authentication boundary', () => {
     const user = await fillCredentials()
     await user.click(screen.getByRole('button', { name: 'Log in' }))
     expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'musician@example.com', password: 'test-password' })
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy()
   })
 
@@ -107,7 +107,7 @@ describe('Music Tree authentication boundary', () => {
     await user.click(screen.getByRole('button', { name: 'Log in' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Invalid login credentials')
     expect((screen.getByRole('button', { name: 'Log in' }) as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
   })
 
   it('reports network failures without leaving the form disabled', async () => {
@@ -137,7 +137,7 @@ describe('Music Tree authentication boundary', () => {
       options: { emailRedirectTo: window.location.origin + window.location.pathname },
     })
     expect((await screen.findByRole('status')).textContent).toContain('Check your email')
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
     expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
   })
 
@@ -150,7 +150,7 @@ describe('Music Tree authentication boundary', () => {
     const user = await fillCredentials()
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     await user.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
   })
 
   it('logs out and returns to login while preserving Music Tree storage', async () => {
@@ -164,7 +164,7 @@ describe('Music Tree authentication boundary', () => {
     await userEvent.click(button)
     expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
     expect(await screen.findByLabelText('Email')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
     expect(localStorage.getItem(scopedKey)).toBe(storedTree)
     expect(localStorage.getItem(STORAGE_KEY)).toBe(LEGACY_FIXTURE)
   })
@@ -175,7 +175,7 @@ describe('Music Tree authentication boundary', () => {
     mount()
     await userEvent.click(await screen.findByRole('button', { name: 'Log out' }))
     expect((await screen.findByRole('alert')).textContent).toContain('Could not log out')
-    expect(screen.getByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Log out' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
@@ -183,7 +183,7 @@ describe('Music Tree authentication boundary', () => {
     mount()
     await screen.findByLabelText('Email')
     await emit('SIGNED_IN', session)
-    expect(screen.getByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     await emit('TOKEN_REFRESHED', { ...session, access_token: 'refreshed-token' })
     expect(screen.getByRole('button', { name: 'Log out' })).toBeTruthy()
     await emit('SIGNED_OUT', null)
@@ -197,7 +197,7 @@ describe('Music Tree authentication boundary', () => {
     await emit('SIGNED_OUT', null)
     await act(async () => { resolveSession({ data: { session }, error: null }) })
     expect(screen.getByLabelText('Email')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
   })
 
   it.each(['returned', 'thrown'])('recovers from a %s session restoration error', async (kind) => {
@@ -238,7 +238,7 @@ describe('M1.2 optional signed-out hook', () => {
   it('a stored session restores the account and never shows the hook', async () => {
     auth.getSession.mockResolvedValue({ data: { session }, error: null })
     mountWithHook()
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     expect(signedOut).not.toHaveBeenCalled()
   })
 
@@ -256,10 +256,10 @@ describe('M1.2 optional signed-out hook', () => {
     mountWithHook()
     fireEvent.click(await screen.findByRole('button', { name: 'Open sign-in' }))
     await emit('SIGNED_IN', session)
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByRole('heading', { name: 'Signed-out surface' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
   })
 
   it('a session restoration error keeps the login form with its message', async () => {
@@ -364,7 +364,7 @@ describe('Account entry: showSignUp on the signed-out hook', () => {
       email: 'musician@example.com', password: 'test-password',
       options: { emailRedirectTo: window.location.origin + window.location.pathname },
     })
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByRole('heading', { name: 'Signed-out surface' })).toBeTruthy()
     expect(screen.queryByLabelText('Email')).toBeNull()
@@ -377,13 +377,13 @@ describe('Account entry: showSignUp on the signed-out hook', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }))
     expect((await screen.findByRole('status')).textContent).toContain('Check your email')
     expectSignUp()
-    expect(screen.queryByRole('heading', { name: 'Magical winter practice' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeNull()
   })
 
   it('G5: a stored session or a recovery callback never renders the hook', async () => {
     auth.getSession.mockResolvedValue({ data: { session }, error: null })
     mountWithHook()
-    expect(await screen.findByRole('heading', { name: 'Magical winter practice' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: /^Magical (spring|summer|autumn|winter) practice$/ })).toBeTruthy()
     cleanup()
     window.history.replaceState(null, '', '/?auth=recovery')
     mountWithHook()

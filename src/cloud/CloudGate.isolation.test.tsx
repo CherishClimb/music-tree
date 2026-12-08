@@ -51,7 +51,7 @@ let listeners: ((event: AuthChangeEvent, session: Session | null) => void)[] = [
 const emit = async (event: AuthChangeEvent, session: Session | null) => { await act(async () => { for (const notify of listeners) notify(event, session) }) }
 const markerKey = (userId: string) => accountPrefix(userId) + CLOUD_CACHE_OWNER_KEY
 const snapshotKey = (userId: string) => accountPrefix(userId) + STORAGE_KEY
-const APP_HEADING = { name: 'Magical winter practice' }
+const APP_HEADING = { name: /^Magical (spring|summer|autumn|winter) practice$/ }
 const blobs: Blob[] = []
 
 let base: RecordingStorage

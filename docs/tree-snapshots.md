@@ -75,7 +75,9 @@ getters. Each returns its own copy, and validation copies again, so the result
 shares nothing with live state.
 
 Leaf sizing is the accepted adaptive renderer: limits 28/42/54/75/87, frozen
-final canopy above each limit, no bunches or numerical badges. The 2-leaf new
+final canopy above each limit, no bunches or numerical badges. Leaf colours are
+those of the season of `localDate` (`src/domain/season.ts`); nothing about the
+season is stored in the snapshot. The 2-leaf new
 tree (baseline version 3) and every saved baseline (12, 16, 29, …) are captured
 as stored, without normalization. Fruit rendering is unchanged.
 

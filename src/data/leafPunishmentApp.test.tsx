@@ -15,6 +15,8 @@ const injected = { repository: null as LocalRepository | null }
 const App = () => <RepositoryProvider repository={injected.repository!}><MusicTreeApp /></RepositoryProvider>
 vi.mock('../lib/supabase', () => ({ supabase: null }))
 
+// The app title and the tree each wait for the next local date to keep their season current.
+const SEASON_TIMERS = 2
 const clock = (instant: string) => vi.setSystemTime(new Date(instant))
 function setup(saved?: PersistedState) {
   const values = new Map<string, string>(saved ? [[STORAGE_KEY, JSON.stringify(saved)]] : [])
@@ -46,7 +48,7 @@ describe('App punishment lifecycle integration', () => {
     const view = render(<StrictMode><App /></StrictMode>)
     expect(repository.getLeafPunishmentLedger()!.startDate).toBe('2026-10-02')
     expect(storage.setItem).toHaveBeenCalledTimes(1)
-    expect(vi.getTimerCount()).toBe(1)
+    expect(vi.getTimerCount()).toBe(1 + SEASON_TIMERS)
     expect(screen.getByLabelText('Practice date').getAttribute('max')).toBe('2026-10-01')
     act(() => {
       clock('2026-10-05T12:00:00Z')
@@ -93,7 +95,7 @@ describe('App punishment lifecycle integration', () => {
       expect(storage.getItem(STORAGE_KEY)).toBe(before)
     } else {
       expect(screen.getByLabelText('Practice date')).toBeTruthy()
-      expect(vi.getTimerCount()).toBe(1)
+      expect(vi.getTimerCount()).toBe(1 + SEASON_TIMERS)
     }
   })
 })

@@ -2,6 +2,7 @@ import { useId, type CSSProperties } from 'react'
 import { CreatureIllustration } from '../components/creatures/CreatureIllustration'
 import { AvatarIllustration } from '../components/profile/AvatarIllustration'
 import { MusicTree } from '../components/tree/MusicTree'
+import { seasonOf } from '../domain/season'
 import {
   BACKDROP_HEIGHT, BACKDROP_WIDTH, CHILD_PAGE_ANGLE, CHILD_PAGE_GRADIENT, CHILD_PAGE_LIGHT, CHILD_PAGE_LIGHT_GRADIENT,
   cssLinearGradientLine, farthestCorner, PAGE_GRADIENT, TREE_GLOW_GRADIENT, TREE_GLOW_INSET, type GradientStop,
@@ -57,7 +58,7 @@ export function SnapshotScene({ snapshot, idPrefix, motion = 'static' }: Snapsho
       </svg>
       <div className="music-friends-world tree-snapshot-world" data-snapshot-layer="world">
         <MusicTree treeState={snapshotTreeState(snapshot)} stage={snapshot.tree.stage} childAvatarId={snapshot.avatar.avatarId}
-          parentRewards={snapshotParentRewards(snapshot)} idPrefix={prefix} />
+          parentRewards={snapshotParentRewards(snapshot)} idPrefix={prefix} leafSeason={seasonOf(snapshot.localDate)} />
         {snapshot.creatures.visitors.map((visitor) => {
           const style = visitor.position ? { '--creature-x': `${visitor.position.x * 100}%`, '--creature-y': `${visitor.position.y * 100}%` } as CSSProperties : undefined
           return <div key={visitor.creatureId} className={`creature-visitor creature-slot-${visitor.slot}${visitor.arriving ? ' creature-arrival' : ''}`}

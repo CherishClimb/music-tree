@@ -51,7 +51,7 @@ vi.setConfig({ testTimeout: 60_000 })
 const t = MESSAGES.en
 const STORY = { name: t.growthStoryOpen }
 const WELCOME_HEADING = { name: 'A Music Tree, waiting just for you' }
-const APP_HEADING = { name: 'Magical winter practice' }
+const APP_HEADING = { name: /^Magical (spring|summer|autumn|winter) practice$/ }
 const DISCOVER_TITLE = 'The Secret of the Music Tree'
 const STORAGE_ALERT = /not allowing Music Tree to save, so guest progress cannot be kept here/
 const sessionFor = (id: string): Session => ({
