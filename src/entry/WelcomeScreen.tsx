@@ -9,7 +9,8 @@ const WelcomeScene = lazy(() => import('./WelcomeScene'))
 type WelcomeScreenProps = {
   locale: Locale
   onLocaleChange: (locale: Locale) => void
-  // Result of the one entry probe. False disables guest start (D8).
+  // False without browser storage or after a failed probe on start. Disables
+  // guest start (D8).
   storageAvailable: boolean
   // A guest tree exists on this browser or a session is preserved (label only).
   guestExists: boolean

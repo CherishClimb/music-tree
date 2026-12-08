@@ -11,15 +11,14 @@ const GuestApp = lazy(() => import('./GuestApp'))
 // The memory-only growth story (M1.3-R1) loads only when it is opened.
 const GrowthStoryOverlay = lazy(() => import('../tutorial/GrowthStoryOverlay'))
 
-type EntryCheck = { base: StorageLike | null; available: boolean; guestExists: boolean }
+type EntryCheck = { base: StorageLike | null; guestExists: boolean }
 
-// One bounded probe per entry mount (PROBE_KEY only) plus a read-only presence
-// check of the guest snapshot. No account scope or legacy key is read. The
-// presence result is a Welcome label only; it never drives initialization.
+// Welcome writes nothing: only a read-only presence check of the guest
+// snapshot. No account scope or legacy key is read. The presence result is a
+// Welcome label only; it never drives initialization.
 function checkEntry(): EntryCheck {
   const base = getBrowserStorage()
-  const available = probeStorage(base) === 'available'
-  return { base, available, guestExists: available && base !== null && hasGuestData(base) }
+  return { base, guestExists: base !== null && hasGuestData(base) }
 }
 
 type GuestEntryProps = { locale: Locale; onLocaleChange: (locale: Locale) => void; onShowLogin: () => void; onShowSignUp?: () => void }
@@ -35,9 +34,10 @@ type View = 'welcome' | 'guest'
  * drafts, positions, the save tracker and a paused or blocked state survive.
  */
 export function GuestEntry({ locale, onLocaleChange, onShowLogin, onShowSignUp }: GuestEntryProps) {
-  // The probe runs once per entry mount, before any growth story; the story,
-  // its replay and close never rerun it. Home and Continue never rerun it.
   const [entry] = useState(checkEntry)
+  // The probe writes, so it runs only when the visitor opens a guest tree (§ 25
+  // TDDDG). The story, Home and Continue to an open session never run it.
+  const [available, setAvailable] = useState(entry.base !== null)
   // Lifted from GuestApp (semantics unchanged), so Welcome stays accurate.
   const [tracker] = useState(createSaveTracker)
   // GuestApp opens its repository while rendering, and that load's writes are
@@ -61,12 +61,13 @@ export function GuestEntry({ locale, onLocaleChange, onShowLogin, onShowSignUp }
   const t = MESSAGES[locale]
   // The safe hold suppresses the growth story as well as guest entry.
   const tutorialEnabled = FEATURES.tutorial && !FEATURES.safeHold
-  const guestBase = entry.available ? entry.base : null
+  const guestBase = available ? entry.base : null
 
   // Opens the guest tree, or reveals the preserved session. Without usable
   // storage it stays on Welcome, which explains why (D8).
   const continueOrStart = () => {
     if (!guestBase) { setView('welcome'); return }
+    if (!sessionOpen && probeStorage(guestBase) !== 'available') { setAvailable(false); return }
     if (sessionOpen) returning.current = true
     setSessionOpen(true)
     setView('guest')
@@ -132,8 +133,8 @@ export function GuestEntry({ locale, onLocaleChange, onShowLogin, onShowSignUp }
         <GuestApp base={guestBase} tracker={tracker} locale={locale} onUseAccount={requestSignIn} onHome={goHome} visible={showGuest} />
       </Suspense>
     </div>}
-    {!showGuest && <WelcomeScreen locale={locale} onLocaleChange={onLocaleChange} storageAvailable={entry.available}
-      guestExists={entry.guestExists || sessionOpen} saveFailed={saveFailed} focusHeading={arrivedFromHome}
+    {!showGuest && <WelcomeScreen locale={locale} onLocaleChange={onLocaleChange} storageAvailable={available}
+      guestExists={(available && entry.guestExists) || sessionOpen} saveFailed={saveFailed} focusHeading={arrivedFromHome}
       onStart={continueOrStart} onSignIn={requestSignIn} onCreateAccount={requestCreateAccount}
       onGrowthStory={openGrowthStory} growthStoryButtonRef={growthStoryButtonRef} />}
     {/* Closing unmounts the story, which discards its memory storage, clock

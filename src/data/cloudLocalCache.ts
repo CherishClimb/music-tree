@@ -1,6 +1,6 @@
 import { STORAGE_KEY } from './localRepository'
 import { canonicalJson, isMeaningfulLocalState, validateCloudState } from './cloudState'
-import type { ScopedStorage } from '../storage/scopedStorage'
+import { hasOwnerContradiction, type ScopedStorage } from '../storage/scopedStorage'
 
 export type CacheStorage = Pick<Storage, 'getItem' | 'setItem'>
 export const CLOUD_CACHE_OWNER_KEY = 'music-tree:cloud-owner:v1'
@@ -21,6 +21,17 @@ export function preserveLocalCopy(storage: CacheStorage, incomingJson?: string, 
   storage.setItem(key, localJson)
   storage.setItem(LAST_SAFETY_COPY_KEY, key)
   return localJson
+}
+
+/**
+ * After an explicit logout: removes the active copy, and only if it is still
+ * exactly the one the cloud had confirmed. Any later change keeps it, and so
+ * does an owner marker that names another account or cannot be read. Safety
+ * copies, positions and the owner marker are never touched.
+ */
+export function removeConfirmedCopy(storage: Pick<Storage, 'getItem' | 'removeItem'>, userId: string, confirmedJson: string): void {
+  if (hasOwnerContradiction(storage, userId)) return
+  if (storage.getItem(STORAGE_KEY) === confirmedJson) storage.removeItem(STORAGE_KEY)
 }
 
 // Fresh State holds no user data, so archiving it would only add a pointless

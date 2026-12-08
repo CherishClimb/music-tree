@@ -347,6 +347,15 @@ describe('V24 storage unavailable at start (D8)', () => {
     arm()
     variants[variant]()
     openSignedOut()
+    // Welcome itself writes nothing; the probe runs when a guest tree is opened.
+    if (variant !== 'absent') {
+      const open = await screen.findByRole('button', { name: 'Continue my tree' })
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(base.setItem).not.toHaveBeenCalled()
+      expect(base.removeItem).not.toHaveBeenCalled()
+      fireEvent.click(open)
+      expect(base.setItem.mock.calls.map(([key]) => key)).toEqual([PROBE_KEY])
+    }
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toMatch(STORAGE_ALERT)
     const start = screen.getByRole('button', { name: 'Grow my Music Tree' }) as HTMLButtonElement
@@ -650,12 +659,20 @@ describe('V28 entry precedence and flags off; V17 (1.2) recovery precedence', ()
     env.flags.guestMode = false
     openSignedOut()
     await screen.findByLabelText('Email')
+    // MUSIC-TREE-LEGAL-001 (PO-approved test-only scope addition): the legal
+    // footer beside AuthGate is the only addition; AuthGate's own output stays
+    // byte-identical to the M1.1 entry.
+    const footers = document.body.querySelectorAll('footer.legal-links')
+    expect(footers).toHaveLength(1)
+    const footerMarkup = footers[0].outerHTML
     const withFlagOff = document.body.innerHTML
+    expect(withFlagOff.endsWith(`${footerMarkup}</div>`)).toBe(true)
+    const gateOnly = `${withFlagOff.slice(0, -`${footerMarkup}</div>`.length)}</div>`
     cleanup()
     auth.getSession.mockResolvedValue({ data: { session: null }, error: null })
     render(<AuthGate>{() => null}</AuthGate>)
     await screen.findByLabelText('Email')
-    expect(document.body.innerHTML).toBe(withFlagOff)
+    expect(document.body.innerHTML).toBe(gateOnly)
     expect(screen.queryByRole('heading', WELCOME_HEADING)).toBeNull()
     expect(base.setItem).not.toHaveBeenCalled()
     expect(base.getItem).not.toHaveBeenCalled()

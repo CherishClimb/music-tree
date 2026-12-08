@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useRepository } from '../data/RepositoryProvider'
 import { createCloudSync, initialCloudSyncView } from '../data/cloudSync'
-import { isRelevantExternalChange } from '../data/cloudLocalCache'
+import { isRelevantExternalChange, removeConfirmedCopy } from '../data/cloudLocalCache'
 import { createCloudMusicTreeRepository, type CloudMusicTreeRepository } from '../data/cloudMusicTreeRepository'
 import { supabase } from '../lib/supabase'
 import type { ScopedStorage } from '../storage/scopedStorage'
@@ -39,7 +39,10 @@ export function CloudGate({
   useEffect(() => logoutGuard?.register(() => {
     const current = controller.current?.getView()
     return Boolean(current && ((current.phase === 'ready' && current.saveStatus !== 'saved') || current.phase === 'conflict'))
-  }), [logoutGuard])
+  }, () => {
+    const confirmed = controller.current?.confirmedLocalCopy()
+    return confirmed ? () => removeConfirmedCopy(scope, userId, confirmed) : null
+  }), [logoutGuard, scope, userId])
 
   useEffect(() => {
     const abort = new AbortController()

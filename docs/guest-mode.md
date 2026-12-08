@@ -70,12 +70,12 @@ Task `MUSIC-TREE-M1-2-IMPL-001`, implementing section 6 of the accepted M1 plan 
 
 | State | Trigger | Behavior |
 | --- | --- | --- |
-| Storage unavailable at start (D8) | The entry probe fails: storage is absent, blocked, refuses writes or reads back a different value | Welcome shows a `role="alert"` explanation and disables Start/Continue. No guest app mounts, so nothing can look saved. Sign-in and recovery still work. |
+| Storage unavailable at start (D8) | Storage is absent, or the probe fails when a guest tree is opened: storage is blocked, refuses writes or reads back a different value | Welcome shows a `role="alert"` explanation and disables Start/Continue. No guest app mounts, so nothing can look saved. Sign-in and recovery still work. |
 | Mid-session “Not saved” | A guest-scope write fails after start | The action shows the existing repository error. The persistent alert offers Export and Reload. It clears only when the failed key is saved, or after a confirmed, successful reload. Existing repository semantics are unchanged. |
 | Isolation failure | `safeHold` on (or an account scope contradiction) | No Welcome and no guest or growth story entry. Accounts follow the M1.1 `BlockedScreen` behavior. This is distinct from D8. |
 | Unreadable guest load (M1.2-R1) | The load's snapshot read, its first positions read or the repository construction throws | The blocked screen with **Try again** and **Back to Home** only. No App, export or write. Welcome shows **Continue my tree** without a Not saved alert. |
 
-- **The entry probe** sets, reads and removes only `music-tree:v2:probe`. That key lies outside every context prefix, and the probe never leaves it behind when it succeeds. It runs once each time the Welcome entry mounts. Opening, playing, replaying or closing the growth story does not rerun it.
+- **The entry probe** sets, reads and removes only `music-tree:v2:probe`. That key lies outside every context prefix, and the probe never leaves it behind when it succeeds. It runs only when the visitor opens a guest tree from Welcome (PO decision 2026-12-07, § 25 TDDDG). Welcome itself only reads whether a guest tree exists. (The Supabase SDK runs its own short write test, `lswt-…`, when its module loads.) Returning to an open session and the growth story never run it.
 - **Another tab** changing this guest scope, or clearing all storage, pauses editing in this tab with “Music Tree changed in another tab”. Two actions are offered: **Reload latest** (after a confirmation) and **Export this tab's copy**, which exports this tab's in-memory tree. Changes in account scopes, legacy keys, the probe key and the Supabase session key are ignored. Pausing writes nothing and makes no copy, so repeated events cannot grow storage. The M1.1 account cross-tab behavior is unchanged.
 - **Another tab signing in** switches this tab to that account, following the existing session behavior. The guest scope is left untouched.
 

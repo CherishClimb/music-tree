@@ -1,5 +1,5 @@
-import { createFreshState, type LocalRepository } from './localRepository'
-import { isMeaningfulLocalState, validateCloudState } from './cloudState'
+import { createFreshState, STORAGE_KEY, type LocalRepository } from './localRepository'
+import { canonicalJson, isMeaningfulLocalState, validateCloudState } from './cloudState'
 import { bootstrapCloudForAuthenticatedUser, CloudConflictError, type CloudMusicTreeRepository, type CloudState } from './cloudMusicTreeRepository'
 import { CLOUD_CACHE_OWNER_KEY, latestSafetyCopy, localCacheOwner, preserveLocalCopy, type CacheStorage } from './cloudLocalCache'
 import { hasOwnerContradiction } from '../storage/scopedStorage'
@@ -177,6 +177,15 @@ export function createCloudSync({
     reloadLatest: load,
     getView: () => view,
     exportLocal: () => repository.exportBackupJson(),
+    /** The stored copy if the cloud has confirmed all of it, else null. Reads only. */
+    confirmedLocalCopy: (): string | null => {
+      if (!active || view.phase !== 'ready' || view.saveStatus !== 'saved' || pending || flushing || hasOwnerContradiction(storage, userId)) return null
+      try {
+        // Another tab may have written since; then the stored copy is not ours.
+        const stored = storage.getItem(STORAGE_KEY)
+        return stored && canonicalJson(JSON.parse(stored)) === canonicalJson(JSON.parse(repository.exportBackupJson())) ? stored : null
+      } catch { return null }
+    },
     pauseForExternalChange: ({ storageCleared = false }: { storageCleared?: boolean } = {}) => {
       if (!active || ownershipContradicted()) return
       // While paused the editing UI is unmounted, so this tab's in-memory copy

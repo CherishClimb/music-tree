@@ -7,7 +7,9 @@ import { PasswordRecoveryScreen, type RecoveryState } from './PasswordRecoverySc
 import { clearRecoveryLocation, markRecoveryView, readRecoveryCallback, RECOVERY_EVENT_WAIT_MS } from './passwordRecovery'
 import './auth.css'
 
-export type LogoutGuard = { register: (check: () => boolean) => () => void }
+// prepareCleanup is asked before sign-out; what it returns runs only after a
+// successful, explicit logout.
+export type LogoutGuard = { register: (check: () => boolean, prepareCleanup?: () => (() => void) | null) => () => void }
 // The signed-in app registers whether it holds changes not yet saved to cloud.
 // eslint-disable-next-line react-refresh/only-export-components -- shared with CloudGate
 export const LogoutGuardContext = createContext<LogoutGuard | null>(null)
@@ -48,10 +50,10 @@ export function AuthGate({ children, renderSignedOut, renderLoginReturn }: AuthG
     setRequestNew(false)
     setError('')
   }, [])
-  const logoutChecks = useRef(new Set<() => boolean>())
+  const logoutChecks = useRef(new Map<() => boolean, (() => (() => void) | null) | undefined>())
   const logoutGuard = useMemo<LogoutGuard>(() => ({
-    register: (check) => {
-      logoutChecks.current.add(check)
+    register: (check, prepareCleanup) => {
+      logoutChecks.current.set(check, prepareCleanup)
       return () => { logoutChecks.current.delete(check) }
     },
   }), [])
@@ -132,13 +134,16 @@ export function AuthGate({ children, renderSignedOut, renderLoginReturn }: AuthG
 
   const logout = async () => {
     if (!supabase) return
-    const unsynced = [...logoutChecks.current].some((check) => check())
+    const unsynced = [...logoutChecks.current.keys()].some((check) => check())
     if (unsynced && !window.confirm(UNSYNCED_LOGOUT_MESSAGE)) return
+    const cleanups = [...logoutChecks.current.values()].map((prepare) => prepare?.())
     setLoggingOut(true)
     setError('')
     try {
       const { error: signOutError } = await supabase.auth.signOut({ scope: 'local' })
       if (signOutError) throw signOutError
+      // A storage error here must not look like a failed logout.
+      for (const cleanup of cleanups) try { cleanup?.() } catch (error) { console.warn('The saved local copy could not be removed.', error) }
       setSession(null)
     } catch {
       setError('Could not log out. Please check your connection and try again.')

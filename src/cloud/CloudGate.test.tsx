@@ -124,15 +124,14 @@ describe('cloud setup UI after authentication', () => {
     expect(screen.queryByRole('button', { name: 'Edit Music Tree' })).toBeNull()
     expect(h.storage.getItem(STORAGE_KEY)).toBe(before)
   })
-  it('logout preserves the cache and a different authenticated account starts in its own empty scope', async () => {
+  it('logout removes only the copy the cloud has confirmed, and a different authenticated account starts in its own empty scope', async () => {
     const h = setup(true)
     h.cloud.findMusicTreeForUser.mockResolvedValue(h.tree)
     await screen.findByRole('button', { name: 'Edit Music Tree' })
-    const before = h.storage.getItem(STORAGE_KEY)
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByRole('button', { name: 'Log in' })).toBeTruthy()
-    expect(h.storage.getItem(STORAGE_KEY)).toBe(before)
-    expect(h.storage.removeItem).not.toHaveBeenCalled()
+    expect(h.storage.getItem(STORAGE_KEY)).toBeNull()
+    expect(vi.mocked(h.storage.removeItem).mock.calls).toEqual([[scopePrefix({ kind: 'account', userId: OWNER_A }) + STORAGE_KEY]])
     // The new user has no cloud data and must not receive automatic uploads.
     h.repository.updateChildProfile({ displayName: 'Previous user data', avatarId: 'ice_princess' })
     h.cloud.findMusicTreeForUser.mockResolvedValue(null)

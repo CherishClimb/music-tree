@@ -42,7 +42,7 @@ In Supabase Auth:
 
 ## Sessions and existing records
 
-Supabase persists and refreshes its session using its own browser storage key. Refreshing the page first shows a loading state, then restores the session. Auth events also update the screen after login, logout, expiration, or changes in another tab. Logout signs out the current browser session; it does not clear Music Tree storage.
+Supabase persists and refreshes its session using its own browser storage key. Refreshing the page first shows a loading state, then restores the session. Auth events also update the screen after login, logout, expiration, or changes in another tab. Logout signs out the current browser session and removes the active local copy if the cloud has confirmed it; other Music Tree storage stays (see [cloud persistence](cloud-persistence.md)).
 
 Music Tree still uses `music-tree:mvp:v1`. It is now the local cache and offline safety copy for the signed-in account's cloud tree. Meaningful local data is never uploaded to an account without an explicit migration choice. Untouched Fresh State never claims an empty cloud automatically. The MVP's parent/child/teacher permissions are unchanged.
 

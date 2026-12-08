@@ -230,7 +230,7 @@ describe('T1/T2 no demo in the app views (PO decision, 2026-12-07)', () => {
 })
 
 describe('T3 Welcome entry, including unavailable storage', () => {
-  it('opens over the mounted Welcome with zero storage access; Close returns focus to the control; the probe does not rerun', async () => {
+  it('opens over the mounted Welcome with zero storage access; Close returns focus to the control; no probe runs', async () => {
     setup()
     openSignedOut()
     expect(await screen.findByRole('heading', WELCOME_HEADING)).toBeTruthy()
@@ -247,7 +247,7 @@ describe('T3 Welcome entry, including unavailable storage', () => {
     expect(storyRepositories().length).toBeGreaterThan(0)
     expectNoPersistentOrNetworkActivity()
     expect(base.setItem.mock.calls.filter(([key]) => key === PROBE_KEY)).toHaveLength(0)
-    expect(probes).toBe(1)
+    expect(probes).toBe(0)
     expect(base.snapshot()).toEqual(before)
   })
 
@@ -256,6 +256,7 @@ describe('T3 Welcome entry, including unavailable storage', () => {
     setup()
     variants[variant]()
     openSignedOut()
+    if (variant === 'quota') fireEvent.click(await screen.findByRole('button', { name: 'Continue my tree' }))
     expect((await screen.findByRole('alert')).textContent).toMatch(STORAGE_ALERT)
     const before = base.snapshot()
     arm()

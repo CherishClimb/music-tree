@@ -522,6 +522,106 @@ describe('account isolation through the signed-in UI', () => {
     expect(window.confirm).not.toHaveBeenCalled()
   })
 
+  async function savedSession() {
+    setup({ cloud: { [ACCOUNT_A]: populatedSnapshot('A'), [ACCOUNT_B]: populatedSnapshot('B') } })
+    seedContext(base, 'G', { kind: 'guest' })
+    // A different earlier local state becomes a safety copy; positions exist only here.
+    base.values.set(snapshotKey(ACCOUNT_A), withState('A', (state) => { state.childProfile.displayName = 'EARLIER-LOCAL' }))
+    base.values.set(accountPrefix(ACCOUNT_A) + CREATURE_POSITIONS_STORAGE_KEY, '{}')
+    armSpies()
+    await signedIn(ACCOUNT_A)
+    await screen.findByRole('heading', APP_HEADING)
+    await waitFor(() => expect(screen.queryByText('Saving to cloud...')).toBeNull())
+    expect(base.values.has(snapshotKey(ACCOUNT_A))).toBe(true)
+    base.removeItem.mockClear()
+    return new Map(base.values)
+  }
+
+  it('logout removes only the confirmed copy; safety copies, positions, marker and other scopes stay; the next sign-in restores the tree', async () => {
+    const before = await savedSession()
+    const cloudState = memoryCloud.stateFor(ACCOUNT_A)
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByLabelText('Email')
+    await waitFor(() => expect(base.values.has(snapshotKey(ACCOUNT_A))).toBe(false))
+    expect(base.removeItem.mock.calls).toEqual([[snapshotKey(ACCOUNT_A)]])
+    before.delete(snapshotKey(ACCOUNT_A))
+    expect(new Map(base.values)).toEqual(before)
+    expect([...before.keys()].some((key) => key.startsWith(accountPrefix(ACCOUNT_A) + SAFETY_COPY_PREFIX))).toBe(true)
+    expect(before.has(markerKey(ACCOUNT_A))).toBe(true)
+    const copies = [...before.keys()].filter((key) => key.includes(SAFETY_COPY_PREFIX)).length
+    await emit('SIGNED_IN', sessionFor(ACCOUNT_A))
+    await screen.findByRole('heading', APP_HEADING)
+    expect(document.body.innerHTML).toContain(sentinel('A', 'child'))
+    expect(memoryCloud.stateFor(ACCOUNT_A)).toEqual(cloudState)
+    expect([...base.values.keys()].filter((key) => key.includes(SAFETY_COPY_PREFIX))).toHaveLength(copies)
+    expectLegacyIntact()
+  })
+
+  it('a failed logout removes nothing', async () => {
+    const before = await savedSession()
+    auth.signOut.mockResolvedValueOnce({ error: { message: 'network error' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not log out')
+    expect(base.removeItem).not.toHaveBeenCalled()
+    expect(new Map(base.values)).toEqual(before)
+  })
+
+  it.each([
+    ['before the logout (another tab, event not delivered yet)', false],
+    ['while the logout is running', true],
+  ])('a copy changed %s is kept', async (_name, during) => {
+    await savedSession()
+    const newer = withState('A', (state) => { state.childProfile.displayName = 'UNSAVED-EDIT' })
+    const change = () => base.values.set(snapshotKey(ACCOUNT_A), newer)
+    if (!during) change()
+    auth.signOut.mockImplementationOnce(async () => { if (during) change(); for (const notify of listeners) notify('SIGNED_OUT', null); return { error: null } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByLabelText('Email')
+    expect(base.values.get(snapshotKey(ACCOUNT_A))).toBe(newer)
+    expect(base.removeItem).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['names another account before the logout', false, 'other'],
+    ['names another account while the logout is running', true, 'other'],
+    ['cannot be read before the logout', false, 'unreadable'],
+    ['cannot be read while the logout is running', true, 'unreadable'],
+  ])('an owner marker that %s: logout works and nothing is changed or deleted', async (_name, during, kind) => {
+    const before = await savedSession()
+    const read = base.getItem.getMockImplementation()!
+    const breakMarker = () => {
+      if (kind === 'other') { base.values.set(markerKey(ACCOUNT_A), ACCOUNT_B); before.set(markerKey(ACCOUNT_A), ACCOUNT_B) }
+      else base.getItem.mockImplementation((key: string) => { if (key === markerKey(ACCOUNT_A)) throw new Error('unreadable'); return read(key) })
+    }
+    if (!during) breakMarker()
+    base.setItem.mockClear()
+    auth.signOut.mockImplementationOnce(async () => { if (during) breakMarker(); for (const notify of listeners) notify('SIGNED_OUT', null); return { error: null } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByLabelText('Email')
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(base.removeItem).not.toHaveBeenCalled()
+    expect(base.setItem).not.toHaveBeenCalled()
+    expect(new Map(base.values)).toEqual(before)
+  })
+
+  it('a session that ends without a logout keeps the copy', async () => {
+    const before = await savedSession()
+    await emit('SIGNED_OUT', null)
+    await screen.findByLabelText('Email')
+    expect(new Map(base.values)).toEqual(before)
+  })
+
+  it('a storage error while removing the copy does not fail the logout', async () => {
+    await savedSession()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    base.removeItem.mockImplementationOnce(() => { throw new Error('blocked') })
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByLabelText('Email')
+    await waitFor(() => expect(warn).toHaveBeenCalledWith('The saved local copy could not be removed.', expect.any(Error)))
+    expect(screen.queryByText(/Could not log out/)).toBeNull()
+    warn.mockRestore()
+  })
+
   it('V12: offline, retry, then a stale-device conflict keeps archives in A\'s scope only', async () => {
     setup({ cloud: { [ACCOUNT_A]: populatedSnapshot('A') } })
     armSpies()
