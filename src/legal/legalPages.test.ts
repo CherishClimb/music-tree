@@ -200,10 +200,13 @@ describe('static legal pages', () => {
     const text = section('kontakt')
     expect(text).toContain('<h3 id="kontaktformular">Kontaktformular</h3>')
     expect(text).toContain('<a href="../kontakt/index.html">Kontaktformular</a>')
-    for (const part of ['das gewählte Thema, Ihre E-Mail-Adresse, ein freiwillig angegebener Name und Ihre Nachricht', 'Region West EU (Irland)', 'IP-Adresse', 'über Gmail an unser Postfach', 'als Antwortadresse', 'Porkbun ist daran nicht beteiligt', 'nicht in der Datenbank von Music Tree gespeichert', 'ohne Angaben zu Ihrer Person', 'nach zwei Tagen gelöscht', 'Supabase handelt dabei als Auftragsverarbeiter']) expect(text).toContain(part)
+    for (const part of ['das gewählte Thema, Ihre E-Mail-Adresse, ein freiwillig angegebener Name und Ihre Nachricht', 'Region West EU (Irland)', 'IP-Adresse', 'über Gmail an unser Postfach', 'als Antwortadresse', 'Porkbun ist daran nicht beteiligt', 'nicht in der Datenbank von Music Tree gespeichert', 'ohne Angaben zu Ihrer Person', 'Zählungen, die älter als zwei Tage sind, werden gelöscht, sobald über das Formular die nächste gültige Nachricht abgeschickt wird', 'bleiben sie bis dahin gespeichert', 'Supabase handelt dabei als Auftragsverarbeiter']) expect(text).toContain(part)
+    // The counts are removed only when a later message runs the limit check (supabase/contact-form.sql), not on a timer.
+    expect(datenschutz).not.toMatch(/Zählung[^<]*(wird|werden) nach zwei Tagen gelöscht/)
     expect(section('empfaenger')).toContain('und für das Kontaktformular')
     expect(section('empfaenger')).toContain('Google/Gmail auch für Nachrichten aus dem Kontaktformular')
     expect(section('speicherdauer')).toContain('<strong>Kontaktformular:</strong> Die Nachricht wird nicht in der Datenbank gespeichert')
+    expect(section('speicherdauer')).toContain('Zählungen, die älter als zwei Tage sind, werden beim nächsten gültigen Absenden des Formulars gelöscht und können bis dahin länger gespeichert bleiben.')
     expect(impressum).toContain('<p>Kontaktformular: <a href="../kontakt/index.html">music.curigrove.com/kontakt</a></p>')
   })
 

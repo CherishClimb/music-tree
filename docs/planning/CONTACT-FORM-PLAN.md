@@ -16,7 +16,7 @@ One shared contact form for Curigrove and its subprojects as a second contact ro
 1. **One page**, `/kontakt/` on Music Tree, where the Supabase project lives. Curigrove links to it with the topic preselected (`?thema=curigrove`). Fields: topic (Curigrove, Music Tree, other), reply address, message with limited length, optional name. No attachments, account ID or tree data. A hint asks people not to send passwords or details about children.
 2. **One Supabase function** `contact` (`supabase/functions/contact/index.ts`) checks the input and sends the message to the Gmail mailbox (port 465), with the visitor's address as the reply address. The page asks for region `eu-west-1` (Ireland), where the database is. Messages are not stored in the database.
 3. **Password:** a Gmail app password, stored only as a Supabase function secret. Never in the repository, the page or a chat. It can be withdrawn in the Google account at any time.
-4. **Spam protection:** hidden trap field, length limits, allowed websites, and at most 10 messages an hour and 30 a day (`supabase/contact-form.sql`: one table with counts only, no personal data, no visitor access, counts deleted after two days).
+4. **Spam protection:** hidden trap field, length limits, allowed websites, and at most 10 messages an hour and 30 a day (`supabase/contact-form.sql`: one table with counts only, no personal data, no visitor access). Counts older than two days are removed when the next valid message runs the limit check (`contact_form_allow()`); there is no scheduled cleanup, so without further messages they stay longer.
 5. **If sending fails** or the limit is reached, the page says so and shows the e-mail address. It never reports success unless Gmail accepted the message.
 6. **Privacy notices** of Music Tree and Curigrove and both Impressum pages are updated together with the form.
 
@@ -48,6 +48,9 @@ One shared contact form for Curigrove and its subprojects as a second contact ro
 | Full suite, lint and build on the release copy (TZ=UTC, as on GitHub, 2026-12-11) | 1,507 of 1,507 tests; lint and build pass |
 
 | Live test message after the PO corrected the secrets and deployed the diagnostic version (2026-12-11) | **Delivered**: HTTP 200, and the PO received it in Gmail with the topic, name and reply address as sent |
+
+| Publication (2026-12-11) | Music Tree `46e1a58` on master, GitHub run 48769297525 succeeded; `/kontakt/index.html`, `kontakt.js`, `datenschutz`, `impressum` and `legal.css` live and identical to the release. Curigrove `55ddaad` on main, Pages build succeeded; Impressum and privacy notice live and identical; the form link answers 200 |
+| Review 8 correction (2026-12-11) | The Music Tree privacy notice (sections 9 and 13) no longer promises deletion "after two days": counts older than two days are deleted when the next valid message is sent and stay until then. Released with the commit that contains this row. Curigrove's pages give no deletion period and are unchanged |
 
 Legal pages dated 11 December 2026, the day of publication. Not yet done: the independent review required for high-risk work.
 
