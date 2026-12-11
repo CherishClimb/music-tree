@@ -128,6 +128,11 @@ const useStudio = async () => {
 
 beforeEach(() => {
   for (const label of ['A', 'B', 'G', 'L'] as const) populatedSnapshot(label)
+  // A fixed day (only Date is faked; timers stay real). On some days the
+  // fixture's next leaf loss is near, and the nibbler's snow mound would add a
+  // second, winter-only picture to every capture.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-08T12:00:00Z'))
   vi.clearAllMocks()
   listeners = []
   env.flags.safeHold = false
@@ -159,7 +164,7 @@ beforeEach(() => {
     return DOMRect.fromRect({ x: 10, y: 10, width: 80, height: 80 })
   })
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.replaceState(null, '', '/'); document.body.style.overflow = '' })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); window.history.replaceState(null, '', '/'); document.body.style.overflow = '' })
 
 describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)', () => {
   it('offers the entry only in the child view; a full studio session writes nothing anywhere and leaks no names', async () => {

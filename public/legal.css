@@ -109,6 +109,44 @@ a:focus-visible { outline: 3px solid #286358; outline-offset: 2px; border-radius
   font-size: 0.9rem;
 }
 
+/* Shared contact form (public/kontakt/). */
+.contact-form { display: grid; gap: 6px; margin: 20px 0 8px; }
+.contact-form label { font-weight: 700; margin-top: 10px; }
+.contact-form input, .contact-form select, .contact-form textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #7d93ad;
+  border-radius: 12px;
+  background: #fff;
+  color: #16314a;
+  font: inherit;
+}
+.contact-form textarea { resize: vertical; }
+.contact-form input:focus-visible, .contact-form select:focus-visible, .contact-form textarea:focus-visible, .contact-form button:focus-visible {
+  outline: 3px solid #286358;
+  outline-offset: 2px;
+}
+.contact-form button {
+  justify-self: start;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: #1d426f;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.contact-form button:disabled { opacity: 0.6; cursor: wait; }
+.contact-hint, .contact-privacy { margin: 4px 0 0; font-size: 0.9rem; color: #3d5a78; }
+.contact-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contact-status { min-height: 1.6em; font-weight: 700; }
+.contact-status[data-kind="error"] { color: #8a2d0c; }
+.contact-status[data-kind="sent"] { color: #286358; }
+
 @media (max-width: 480px) {
   .legal-card { padding: 20px 16px; border-radius: 18px; }
 }

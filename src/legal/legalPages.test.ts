@@ -88,16 +88,16 @@ describe('static legal pages', () => {
     const html = page(name)
     expect(html).not.toMatch(/Entwurf –|Entwurfsstand|Lokaler Entwurf|Local draft|legal-(draft|open)|(zu|noch) (prüfen|ergänzen|bestätigen|offen)/)
     expect(html).toContain('<meta name="robots" content="noindex, nofollow" />')
-    expect(html.match(/\d{1,2}\. Dezember 2026/g)).toEqual(['7. Dezember 2026'])
-    expect(html).toContain('Stand: 7. Dezember 2026')
+    expect(html.match(/\d{1,2}\. Dezember 2026/g)).toEqual(['11. Dezember 2026'])
+    expect(html).toContain('Stand: 11. Dezember 2026')
   })
 
   it.each(PAGE_NAMES)('%s invents no legal form, register, VAT, phone or DPO identity and drops the obsolete name/address placeholders', (name) => {
     const html = page(name)
     expect(html).not.toMatch(/Handelsregister|Registernummer|USt-IdNr|Umsatzsteuer-Identifikationsnummer|Telefon|GmbH|UG \(|Inhaber:/)
     expect(html).not.toMatch(/Name des Betreibers|Anschrift folgt|\[Name\]|\[Anschrift\]/)
-    // The withdrawn contact-form and e-mail providers stay out.
-    expect(html).not.toMatch(/form\.?taxi|brevo|Kontaktformular/i)
+    // The withdrawn contact-form and e-mail providers stay out; the form is in-house.
+    expect(html).not.toMatch(/form\.?taxi|brevo|mailjet/i)
     // The brand never replaces the legal name.
     expect(addressLines(html)[0]).toBe('Chu Lu')
   })
@@ -136,13 +136,13 @@ describe('static legal pages', () => {
       ['Auslieferung der Website', 'lit. f'],
       ['Konto der Eltern', 'lit. b'],
       ['Angaben über das Kind bei Konten', 'lit. f'],
-      ['Kontakt-E-Mails', 'lit. f, b oder c'],
+      ['Kontakt-E-Mails und Kontaktformular', 'lit. f, b oder c'],
     ])
     expect(text).toContain('Das Kind ist nicht Vertragspartner.')
     expect(text).toContain('Music Tree holt derzeit keine Einwilligung ein.')
     // Art. 13(1)(d): the specific interests, the balancing and the objection are named.
     for (const part of ['das von den Eltern gewünschte Übungstagebuch bereitzustellen', 'das Üben ihres Kindes zu begleiten', 'seinen eigenen Fortschritt', 'seinen Schutz besonders berücksichtigt', 'nicht für Werbung', 'Informationen zur Abwägung erhalten Sie auf Anfrage', 'Eltern und Kind können widersprechen']) expect(text).toContain(part)
-    expect(text).toContain('Anfragen per E-Mail zu beantworten (Abschnitt 9)')
+    expect(text).toContain('Anfragen per E-Mail oder Kontaktformular zu beantworten (Abschnitt 9)')
   })
 
   it('describes browser storage as the app uses it (§ 25 TDDDG)', () => {
@@ -194,6 +194,17 @@ describe('static legal pages', () => {
     for (const part of ['nicht um Google Workspace', 'Porkbun übernimmt die Weiterleitung als Auftragsverarbeiter', 'keinen Auftragsverarbeitungsvertrag', 'nicht als Auftragsverarbeiter zu handeln', 'außerhalb der EU']) expect(text).toContain(part)
     for (const part of ['durch Porkbun an Gmail weitergeleitet', 'Antworten werden über Gmail versendet', 'sobald das Anliegen abgeschlossen ist', 'Art. 6 Abs. 1 lit. f DSGVO', 'Art. 6 Abs. 1 lit. b DSGVO', 'Art. 6 Abs. 1 lit. c DSGVO']) expect(text).toContain(part)
     expect(section('speicherdauer')).toContain('<strong>Kontakt-E-Mails:</strong> Nachrichten und Anhänge werden gelöscht, sobald das Anliegen abgeschlossen ist')
+  })
+
+  it('describes the shared contact form as it works: Supabase in Ireland, Gmail, no stored message', () => {
+    const text = section('kontakt')
+    expect(text).toContain('<h3 id="kontaktformular">Kontaktformular</h3>')
+    expect(text).toContain('<a href="../kontakt/index.html">Kontaktformular</a>')
+    for (const part of ['das gewählte Thema, Ihre E-Mail-Adresse, ein freiwillig angegebener Name und Ihre Nachricht', 'Region West EU (Irland)', 'IP-Adresse', 'über Gmail an unser Postfach', 'als Antwortadresse', 'Porkbun ist daran nicht beteiligt', 'nicht in der Datenbank von Music Tree gespeichert', 'ohne Angaben zu Ihrer Person', 'nach zwei Tagen gelöscht', 'Supabase handelt dabei als Auftragsverarbeiter']) expect(text).toContain(part)
+    expect(section('empfaenger')).toContain('und für das Kontaktformular')
+    expect(section('empfaenger')).toContain('Google/Gmail auch für Nachrichten aus dem Kontaktformular')
+    expect(section('speicherdauer')).toContain('<strong>Kontaktformular:</strong> Die Nachricht wird nicht in der Datenbank gespeichert')
+    expect(impressum).toContain('<p>Kontaktformular: <a href="../kontakt/index.html">music.curigrove.com/kontakt</a></p>')
   })
 
   it('the stylesheet uses no remote asset, font or import', () => {
