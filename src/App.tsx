@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import './App.css'
+import type { StorageLike } from './storage/scopedStorage'
+import { createGrowthMemory, growthSnapshot } from './growth/growthMemory'
+import { familyText } from './familyText'
+import { FamilyNavigation } from './FamilyNavigation'
+import type { Locale } from './i18n/messages'
 import { MusicFriends } from './components/creatures/MusicFriends'
 import { MusicTree } from './components/tree/MusicTree'
 import { useSeason } from './components/tree/useSeason'
@@ -52,10 +57,15 @@ type HomeNavigation = { label: string; onHome: () => void }
 // postcards (MT-E1.1): the trusted ready context from CloudApp or GuestApp,
 // forwarded to the child view's postcard entry. Absent: no entry. Withheld
 // while the DEV stage preview is active.
-type AppProps = { guestPanel?: ReactNode; homeNavigation?: HomeNavigation; hideDeveloperTools?: boolean; postcards?: PostcardAccess }
+type AppProps = { growthStorage?: StorageLike; familyLocale?: Locale; guestPanel?: ReactNode; homeNavigation?: HomeNavigation; hideDeveloperTools?: boolean; postcards?: PostcardAccess }
 
-function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards }: AppProps = {}) {
+function App({ growthStorage, familyLocale, guestPanel, homeNavigation, hideDeveloperTools = false, postcards }: AppProps = {}) {
   const repository = useRepository()
+  const [growth] = useState(() => growthStorage ? createGrowthMemory(growthStorage, growthSnapshot(repository)) : undefined)
+  const growthSignature = growth ? JSON.stringify(growthSnapshot(repository)) : ''
+  useEffect(() => {
+    if (growth && growthSignature) growth.reconcile(JSON.parse(growthSignature))
+  }, [growth, growthSignature])
   const punishmentSnapshot = useCallback(() => JSON.stringify(repository.getLeafPunishmentLedger()), [repository])
   // CloudGate mounts App only after hydration and unmounts it during conflicts.
   // The snapshot is read-only; lifecycle mutations run in the effect below.
@@ -132,6 +142,14 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
     }
   }, [settingsOpen])
 
+  const lastView = useRef(role)
+  useEffect(() => {
+    if (familyLocale && role !== lastView.current) {
+      document.scrollingElement?.scrollTo?.(0, 0)
+    }
+    lastView.current = role
+  }, [familyLocale, role])
+
   const permissions = useMemo(() => getPermissionsForRole(role), [role])
   const developerToolsAvailable = import.meta.env.DEV && !hideDeveloperTools
   const effectiveStage = selectDeveloperPreviewStage(treeState.stage as TreeStage, previewStage, developerToolsAvailable && developerPreviewEnabled)
@@ -143,15 +161,35 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
   const practiceDateValid = isCalendarDate(practiceDate) && practiceDate <= currentLocalDate
   const practiceDateLabel = practiceDate === currentLocalDate ? 'today' : `for ${practiceDate}`
 
-  const handleSubmitPractice = () => {
+  const family = familyLocale && familyText[familyLocale]
+  const changeView = (next: AppRole) => {
+    refreshPersistedView()
+    setRole(next)
+  }
+
+  const handleSubmitPractice = (showTree = false) => {
     try {
-      const result = repository.savePracticeRecord({ date: practiceDate, minutes, quality, achievements: achievement ? [achievement] : [], customAchievement: achievement === 'other' ? customAchievement : '', improvement, parentNote: note })
+      const input = { date: practiceDate, minutes, quality, achievements: achievement ? [achievement] : [], customAchievement: achievement === 'other' ? customAchievement : '', improvement, parentNote: note }
+      // An unchanged, already-saved form is a read-only handoff. Save itself
+      // still uses the repository's existing validation and duplicate guard.
+      const alreadySaved = showTree && repository.getPracticeRecords().some(record =>
+        record.childId === childProfile.id && record.date === input.date && record.minutes === input.minutes &&
+        record.quality === input.quality && record.improvement === input.improvement &&
+        (record.parentNote ?? '') === input.parentNote && (record.customAchievement ?? '') === input.customAchievement &&
+        JSON.stringify(record.achievements) === JSON.stringify(input.achievements))
+      if (alreadySaved) {
+        setPracticeFormMessage('')
+        changeView('child')
+        return
+      }
+      const result = repository.savePracticeRecord(input)
       setRecords(repository.getPracticeRecords())
       setTreeState(result.treeState)
       setRewardReminders(repository.getRewardReminders())
       setMessage(result.message)
       setPracticeFormMessage(practiceDate === currentLocalDate ? 'Practice saved safely.' : `Practice saved for ${practiceDate}.`)
       setCustomAchievement('')
+      if (showTree) changeView('child')
     } catch (caught) {
       const errorMessage = caught instanceof Error ? caught.message : 'Practice could not be saved.'
       setMessage(errorMessage)
@@ -287,12 +325,15 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
 
   return (
     <div className="app-shell">
+      {familyLocale && role === 'child' ?
+        <FamilyNavigation locale={familyLocale} role={role} change={changeView} /> :
       <header className="topbar">
         {homeNavigation && <button type="button" className="app-home-button" onClick={homeNavigation.onHome}><span aria-hidden="true">← </span>{homeNavigation.label}</button>}
         <div>
           <p className="eyebrow">Music Tree</p>
           <h1>Magical {season} practice</h1>
         </div>
+        {familyLocale ? <FamilyNavigation locale={familyLocale} role={role} change={changeView} /> :
         <div className="role-switcher" aria-label="Role selector">
           {roleOptions.map((option) => (
             <button
@@ -304,12 +345,12 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
               {option.label}
             </button>
           ))}
-        </div>
-      </header>
+        </div>}
+      </header>}
 
       {role === 'parent' && guestPanel}
       {role === 'child' ? <ChildPage treeState={treeState} practiceRecords={records} homeworkItems={homeworkItems} parentRewards={parentRewards} leafState={currentLeafState} onParentRewardsChange={setParentRewards}
-        postcards={developerToolsAvailable && developerPreviewEnabled ? undefined : postcards} /> : role === 'teacher' ? <TeacherPage /> : <main className="layout">
+        postcards={developerToolsAvailable && developerPreviewEnabled ? undefined : postcards} growth={developerToolsAvailable && developerPreviewEnabled ? undefined : growth} growthLocale={familyLocale} /> : role === 'teacher' ? <TeacherPage /> : <main className="layout">
         <section className="tree-panel">
           <div className="tree-header parent-view-header">
             <span className="badge">{roleLabel[role]} view</span>
@@ -423,9 +464,12 @@ function App({ guestPanel, homeNavigation, hideDeveloperTools = false, postcards
                   rows={3}
                 />
               </label>
-              <button type="button" className="primary-button" disabled={!practiceDateValid} onClick={handleSubmitPractice}>
+              {family ? <div className="family-actions">
+                <button type="button" disabled={!practiceDateValid} onClick={() => handleSubmitPractice()}>{family.save}</button>
+                <button type="button" className="family-tree" disabled={!practiceDateValid} onClick={() => handleSubmitPractice(true)}>{family.show}</button>
+              </div> : <button type="button" className="primary-button" disabled={!practiceDateValid} onClick={() => handleSubmitPractice()}>
                 Save practice
-              </button>
+              </button>}
               {practiceFormMessage && <p className="form-message" role="status">{practiceFormMessage}</p>}
               {practiceDateValid && <p className="practice-limit-note">Water {practiceDateLabel}: {selectedDateWater}/3</p>}
               {practiceDateValid && <p className="practice-limit-note">{selectedDatePracticeRecordCount >= MAX_DAILY_PRACTICE_RECORDS ? `Three practice moments are safely saved ${practiceDate === currentLocalDate ? 'for today' : practiceDateLabel}.` : `${selectedDatePracticeRecordCount} of ${MAX_DAILY_PRACTICE_RECORDS} practice moments saved ${practiceDateLabel}.`}</p>}

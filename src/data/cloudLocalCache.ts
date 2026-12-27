@@ -1,3 +1,4 @@
+import { GROWTH_VIEW_PREFIX } from '../growth/growthMemory'
 import { STORAGE_KEY } from './localRepository'
 import { canonicalJson, isMeaningfulLocalState, validateCloudState } from './cloudState'
 import { hasOwnerContradiction, type ScopedStorage } from '../storage/scopedStorage'
@@ -50,7 +51,7 @@ function isProvablyFreshState(json: string): boolean {
 export function isRelevantExternalChange(scope: Pick<ScopedStorage, 'logicalKey'>, physicalKey: string | null): boolean {
   if (physicalKey === null) return true
   const logical = scope.logicalKey(physicalKey)
-  return logical !== null && logical !== LAST_SAFETY_COPY_KEY && !logical.startsWith(SAFETY_COPY_PREFIX)
+  return logical !== null && logical !== LAST_SAFETY_COPY_KEY && !logical.startsWith(SAFETY_COPY_PREFIX) && !logical.startsWith(GROWTH_VIEW_PREFIX)
 }
 
 export function latestSafetyCopy(storage: CacheStorage): string | null {

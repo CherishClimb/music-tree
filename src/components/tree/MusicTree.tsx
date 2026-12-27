@@ -24,11 +24,12 @@ type MusicTreeProps = {
   idPrefix?: string
   // Leaf colours of one fixed season (postcards, demo). Without it they follow today's local date.
   leafSeason?: Season
+  discoveryDecorations?: boolean
 }
 
 const ID_PREFIX_PATTERN = /^[a-z][a-z0-9-]*-$/
 
-export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect, idPrefix = '', leafSeason }: MusicTreeProps) {
+export function MusicTree({ treeState, stage, developerPreview = false, onLeafSelect, onFlowerSelect, onFruitSelect, childAvatarId, parentRewards = [], onParentRewardSelect, idPrefix = '', leafSeason, discoveryDecorations = false }: MusicTreeProps) {
   // All callers are internal, so an unsafe prefix is a programming error.
   if (idPrefix !== '' && !ID_PREFIX_PATTERN.test(idPrefix)) throw new Error(`Invalid MusicTree idPrefix: ${idPrefix}`)
   const renderStage = stage ?? (Math.min(5, Math.max(1, treeState.stage)) as TreeStage)
@@ -82,11 +83,11 @@ export function MusicTree({ treeState, stage, developerPreview = false, onLeafSe
         {[{ x: 28, y: 82, r: 2 }, { x: 74, y: 137, r: 3 }, { x: 126, y: 55, r: 2 }, { x: 178, y: 103, r: 2.5 }, { x: 236, y: 65, r: 2 }, { x: 285, y: 118, r: 3 }, { x: 337, y: 72, r: 2.5 }, { x: 377, y: 151, r: 2 }, { x: 52, y: 213, r: 2 }, { x: 350, y: 228, r: 2.5 }].map((flake, index) => <circle key={index} className={`falling-snow snow-${index + 1}`} cx={flake.x} cy={flake.y} r={flake.r} />)}
         <g className="snow-star snow-star-left" transform="translate(87 105)"><path d="M0 -8 V8 M-7 -4 L7 4 M7 -4 L-7 4" /></g>
         <g className="snow-star snow-star-right" transform="translate(329 142)"><path d="M0 -7 V7 M-6 -3 L6 3 M6 -3 L-6 3" /></g>
-        <g className="music-sparkles"><text x="45" y="286">♪</text><text x="334" y="273">♫</text><path d="M72 302 C118 278 146 293 179 269" /><circle cx="76" cy="299" r="2" /><circle cx="139" cy="286" r="1.7" /></g>
+        <g className="music-sparkles">{discoveryDecorations ? <g className="discovery-background-stars"><path d="M45 280 V292 M39 286 H51 M334 267 V279 M328 273 H340" /></g> : <><text x="45" y="286">♪</text><text x="334" y="273">♫</text></>}<path d="M72 302 C118 278 146 293 179 269" /><circle cx="76" cy="299" r="2" /><circle cx="139" cy="286" r="1.7" /></g>
       </g>
       <ellipse cx="200" cy="424" rx="126" ry="18" className="tree-ground-shadow" />
 
-      <TreeSceneCompanions stage={renderStage} avatarId={childAvatarId} creatureState={treeState.creatureState} />
+      <TreeSceneCompanions stage={renderStage} avatarId={childAvatarId} creatureState={treeState.creatureState} discoveryDecorations={discoveryDecorations} />
 
       <g className="winter-sparkles" aria-hidden="true">
         {[{ x: 45, y: 86 }, { x: 347, y: 102 }, { x: 34, y: 222 }, { x: 362, y: 252 }, { x: 118, y: 69 }, { x: 292, y: 56 }].map((spark, index) => (

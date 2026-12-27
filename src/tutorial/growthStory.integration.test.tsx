@@ -16,6 +16,7 @@ import { createLocalRepository, STORAGE_KEY, type LocalRepository } from '../dat
 import { createCloudSync } from '../data/cloudSync'
 import { AuthenticatedApp } from '../auth/AuthenticatedApp'
 import { localCalendarDate } from '../domain/localCalendarDate'
+import { familyText } from '../familyText'
 import { LANG_ATTRIBUTE, MESSAGES, type Locale } from '../i18n/messages'
 import { PROBE_KEY } from '../storage/scopedStorage'
 import {
@@ -196,6 +197,25 @@ describe('T1/T2 no demo in the app views (PO decision, 2026-12-07)', () => {
     }
   }
 
+  async function expectNoFamilyEntry(locale: Locale) {
+    const check = () => {
+      expect(screen.queryByRole('button', { name: MESSAGES[locale].growthStoryOpen })).toBeNull()
+      expect(document.body.textContent).not.toContain(MESSAGES[locale].growthStoryOpen)
+    }
+    const family = familyText[locale]
+    check()
+    fireEvent.click(screen.getByRole('button', { name: family.tree }))
+    check()
+    fireEvent.keyDown(screen.getByRole('button', { name: family.hold }), { key: 'Enter' })
+    await screen.findByRole('button', { name: family.tree }, { timeout: 3500 })
+    check()
+    fireEvent.click(screen.getByText(family.more))
+    fireEvent.click(screen.getByRole('button', { name: family.teacher }))
+    check()
+    fireEvent.click(screen.getByRole('button', { name: '← ' + family.back }))
+    check()
+  }
+
   it.each(['en', 'de', 'zh'] as const)('%s: offered on Welcome, gone in the Parent, Child and Teacher views of a guest, back on Home', async (locale) => {
     setup()
     openSignedOut()
@@ -214,7 +234,7 @@ describe('T1/T2 no demo in the app views (PO decision, 2026-12-07)', () => {
     env.flags.guestMode = guestMode
     setup()
     await openAccount()
-    expectNoEntry('en')
+    await expectNoFamilyEntry('en')
   })
 
   it('not after signing in from a German Welcome', async () => {
@@ -225,7 +245,7 @@ describe('T1/T2 no demo in the app views (PO decision, 2026-12-07)', () => {
     await screen.findByLabelText('Email')
     await emit('SIGNED_IN', sessionFor(ACCOUNT_A))
     await waitFor(() => expect(document.body.innerHTML).toContain(sentinel('A', 'child')))
-    expectNoEntry('de')
+    await expectNoFamilyEntry('de')
   })
 })
 

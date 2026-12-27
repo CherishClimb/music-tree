@@ -40,7 +40,7 @@ export default function CloudApp({ userId, locale }: { userId: string; locale?: 
   return <RepositoryProvider storage={resolution.scope}>
     <CloudGate userId={userId} scope={resolution.scope} legacyPresent={resolution.legacyPresent}
       onOwnershipContradiction={() => setContradicted(true)}>
-      <App postcards={postcards} />
+      <App postcards={postcards} familyLocale={locale ?? 'en'} growthStorage={resolution.scope} />
     </CloudGate>
   </RepositoryProvider>
 }

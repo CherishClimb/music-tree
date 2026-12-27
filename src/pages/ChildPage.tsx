@@ -1,3 +1,6 @@
+import { GrowthReveal } from '../growth/GrowthReveal'
+import { growthSnapshot, type GrowthMemory } from '../growth/growthMemory'
+import type { Locale } from '../i18n/messages'
 import { useCallback, useMemo, useState } from 'react'
 import { HomeworkMissionCard } from '../components/child/HomeworkMissionCard'
 import { RecentRewardCard } from '../components/child/RecentRewardCard'
@@ -28,10 +31,11 @@ import { PostcardEntry, type PostcardAccess } from '../memories/postcards/Postca
 // `postcards` (MT-E1.1): the trusted, resolved context of a ready account or
 // guest tree, supplied only by CloudApp/GuestApp through App. Omitted (Welcome
 // samples, tutorial, any other use), the page has no postcard entry.
-type ChildPageProps = { treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void; today?: string; postcards?: PostcardAccess }
+type ChildPageProps = { growth?: GrowthMemory; growthLocale?: Locale; treeState?: TreeState; practiceRecords?: PracticeRecord[]; homeworkItems?: HomeworkItem[]; parentRewards?: ParentReward[]; leafState?: LeafState; onParentRewardsChange?: (rewards: ParentReward[]) => void; today?: string; postcards?: PostcardAccess }
 
-export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange, today: suppliedToday, postcards }: ChildPageProps = {}) {
+export function ChildPage({ growth, growthLocale = 'en', treeState: suppliedTreeState, practiceRecords, homeworkItems, parentRewards: suppliedParentRewards, leafState: suppliedLeafState, onParentRewardsChange, today: suppliedToday, postcards }: ChildPageProps = {}) {
   const repository = useRepository()
+  const revealSnapshot = growth ? growthSnapshot(repository) : null
   const profile = useMemo(() => repository.getChildProfile(), [repository])
   const avatar = CHILD_AVATARS.find((option) => option.id === profile.avatarId) ?? CHILD_AVATARS[0]
   const treeState = suppliedTreeState ?? repository.getTreeState()
@@ -96,10 +100,10 @@ export function ChildPage({ treeState: suppliedTreeState, practiceRecords, homew
       <div className="child-profile-banner"><AvatarIllustration avatarId={avatar.id} className="child-avatar" /><div><p className="child-kicker">Welcome back</p><h1>{profile.displayName}’s Music Tree</h1></div></div>
       <StageProgress currentName={TREE_STAGE_BLUEPRINTS[stage].name} nextName={stage === 5 ? undefined : TREE_STAGE_BLUEPRINTS[progress.nextStage as TreeStage].name} percentage={stage === 5 ? null : progress.percentage} message={stage === 5 ? 'Your grand tree can keep collecting music memories.' : progress.message} structureComplete={stage === 5} />
       <div className="child-game-layout">
-        <section className="child-tree-scene" aria-label="Your magical Music Tree">
+        <section className={growth ? 'child-tree-scene growth-discovery-scene' : 'child-tree-scene'} aria-label="Your magical Music Tree">
           <div className="child-tree-glow" />
           <button type="button" className="story-button" aria-haspopup="dialog" onClick={() => setStoryOpen(true)}><span aria-hidden="true">📖</span> Story</button>
-          <MusicFriends repository={repository} placementEnabled><MusicTree treeState={visualTreeState} stage={stage} childAvatarId={profile.avatarId} parentRewards={parentRewards} onParentRewardSelect={selectParentReward} onLeafSelect={() => setMagicMessage('A new crystal leaf is humming your song.')} onFlowerSelect={() => setMagicMessage('This flower bloomed from your careful practice.')} onFruitSelect={() => setMagicMessage('This fruit remembers a piece you completed.')} /></MusicFriends>
+          <MusicFriends repository={repository} placementEnabled><MusicTree discoveryDecorations={Boolean(growth)} treeState={visualTreeState} stage={stage} childAvatarId={profile.avatarId} parentRewards={parentRewards} onParentRewardSelect={selectParentReward} onLeafSelect={() => setMagicMessage('A new crystal leaf is humming your song.')} onFlowerSelect={() => setMagicMessage('This flower bloomed from your careful practice.')} onFruitSelect={() => setMagicMessage('This fruit remembers a piece you completed.')} />{growth && revealSnapshot && <GrowthReveal key={JSON.stringify(revealSnapshot)} memory={growth} snapshot={revealSnapshot} locale={growthLocale} />}</MusicFriends>
           <p className="tree-whisper" role="status">{magicMessage}</p>
           {unopenedFruit && <button type="button" className="surprise-fruit-button" onClick={() => setMagicMessage('A surprise fruit is waiting to be opened with your family!')}>✦ Unopened surprise fruit</button>}
         </section>

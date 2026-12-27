@@ -11,6 +11,10 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import type { CloudMusicTreeRepository } from '../../data/cloudMusicTreeRepository'
 import { STORAGE_KEY } from '../../data/localRepository'
 import { AuthenticatedApp } from '../../auth/AuthenticatedApp'
+// Transform the real lazy pages before tests begin; assertions below still use
+// AuthenticatedApp's real entry chain, without a cold compiler delay in waitFor.
+import '../../cloud/CloudApp'
+import '../../guest/GuestApp'
 import {
   ACCOUNT_A, ACCOUNT_B, accountPrefix, createMemoryCloud, createRecordingStorage, foreignSentinels, guestPrefix,
   populatedSnapshot, seedContext, seedLegacy, sentinelsOf, type RecordingStorage,
@@ -92,9 +96,14 @@ const steadyApp = async () => {
   await idle()
 }
 const toChild = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Child' }))
+  fireEvent.click(screen.getByRole('button', { name: /^(Child|Show tree)$/ }))
   await screen.findByRole('heading', { name: /Music Tree$/, level: 1 })
   await idle()
+}
+const returnToParent = async () => {
+  const button = screen.getByRole('button', { name: 'Hold 2s for parent' })
+  fireEvent.keyDown(button, { key: 'Enter' })
+  await screen.findByRole('button', { name: 'Show tree' }, { timeout: 3500 })
 }
 const entry = () => screen.getByRole('button', { name: 'Create a postcard' })
 const noEntry = () => expect(document.querySelector('.postcard-entry-button')).toBeNull()
@@ -190,8 +199,26 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     expect(scopes()).toEqual(scopesBefore)
     urlsBalanced()
     // Teacher and parent views have no entry.
-    fireEvent.click(screen.getByRole('button', { name: 'Teacher' }))
+    await returnToParent()
     noEntry()
+    fireEvent.click(screen.getByText('More'))
+    fireEvent.click(screen.getByRole('button', { name: 'Teacher tools' }))
+    noEntry()
+  })
+
+  it('returns to the parent for explicit logout without changing another account or guest data', async () => {
+    setup()
+    await signedIn(ACCOUNT_A)
+    await steadyApp()
+    await toChild()
+    const before = scopes()
+    await returnToParent()
+    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await screen.findByRole('button', { name: /Grow my Music Tree|Continue my tree/ })
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(scopes().b).toEqual(before.b)
+    expect(scopes().guest).toEqual(before.guest)
+    expect(scopes().legacy).toEqual(before.legacy)
   })
 
   it('control: the same idle window without the studio also changes nothing', async () => {
@@ -213,7 +240,7 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     fireEvent.click(entry())
     await waitFor(() => expect(heldCaptures).toHaveLength(1))
     const before = activity()
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await emit('SIGNED_OUT', null)
     await screen.findByRole('button', { name: /Grow my Music Tree|Continue my tree/ })
     expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
     await act(async () => { heldCaptures[0]() })
@@ -249,7 +276,7 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     await toReadyCard()
     expect(action().textContent).toBe('Share & Save')
     fireEvent.click(action())
-    fireEvent.click(screen.getByRole('button', { name: 'Log out' }))
+    await emit('SIGNED_OUT', null)
     await screen.findByRole('button', { name: /Grow my Music Tree|Continue my tree/ })
     await act(async () => { heldShares[1]() })
     await idle()
@@ -292,7 +319,7 @@ describe('account (real AuthGate -> CloudApp -> CloudGate -> App -> ChildPage)',
     fireEvent.click(screen.getByRole('checkbox', { name: /Developer preview/ }))
     await toChild()
     noEntry()
-    fireEvent.click(screen.getByRole('button', { name: 'Parent' }))
+    await returnToParent()
     fireEvent.click(screen.getByRole('checkbox', { name: /Developer preview/ }))
     await toChild()
     expect(entry()).toBeTruthy()
@@ -381,5 +408,36 @@ describe('guest (real AuthGate -> GuestEntry -> GuestApp -> App -> ChildPage)', 
     expect(screen.queryByRole('dialog', { name: 'Postcard Studio' })).toBeNull()
     expect(base.keysWithPrefix(guestPrefix())).toEqual(guestBefore)
     urlsBalanced()
+  })
+})
+
+describe('MVP3 signed-in save handoff and account boundaries', () => {
+  it.each(['pending', 'offline'] as const)('opens newly saved and already-saved growth while cloud sync is %s', async mode => {
+    setup()
+    await signedIn(ACCOUNT_A)
+    await steadyApp()
+    const foreign = { b: scopes().b, guest: scopes().guest, legacy: scopes().legacy }
+    const key = accountPrefix(ACCOUNT_A) + STORAGE_KEY
+    const before = JSON.parse(base.getItem(key)!).practiceRecords.length
+    const originalUpdate = memoryCloud.cloud.updateCloudState.getMockImplementation()!
+    let release: (() => void) | undefined
+    memoryCloud.cloud.updateCloudState.mockImplementationOnce((...args) => mode === 'offline'
+      ? Promise.reject(new Error('Synthetic offline cloud'))
+      : new Promise((resolve, reject) => { release = () => { void originalUpdate(...args).then(resolve, reject) } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Show Tree' }))
+    await screen.findByRole('button', { name: 'Hold 2s for parent' })
+    const saved = base.getItem(key)!
+    expect(JSON.parse(saved).practiceRecords).toHaveLength(before + 1)
+    expect(screen.getAllByRole('button', { name: /Discover a new leaf|Discover your new leaves/ }).length).toBeGreaterThan(0)
+    await returnToParent()
+    const writes = cloudWrites()
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Show Tree' }))
+    await screen.findByRole('button', { name: 'Hold 2s for parent' })
+    expect(base.getItem(key)).toBe(saved)
+    expect(cloudWrites()).toBe(writes)
+    fireEvent.click(screen.getByRole('button', { name: 'Show my tree' }))
+    expect(base.getItem(key)).toBe(saved)
+    expect({ b: scopes().b, guest: scopes().guest, legacy: scopes().legacy }).toEqual(foreign)
+    if (release) { await act(async () => release!()); await idle() }
   })
 })

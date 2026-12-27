@@ -2,6 +2,7 @@ import type { AvatarId, TreeState } from '../../domain/types'
 import type { TreeStage } from '../../domain/treeStageBlueprints'
 
 type TreeSceneCompanionsProps = {
+  discoveryDecorations?: boolean
   stage: TreeStage
   avatarId?: AvatarId
   creatureState: TreeState['creatureState']
@@ -15,7 +16,7 @@ const lucyPalette: Record<AvatarId, { hair: string; coat: string; cape: string }
   rainbow_unicorn: { hair: '#a77ac0', coat: '#d49fbe', cape: '#8fcdd1' },
 }
 
-export function TreeSceneCompanions({ stage, avatarId = 'ice_princess', creatureState }: TreeSceneCompanionsProps) {
+export function TreeSceneCompanions({ stage, avatarId = 'ice_princess', creatureState, discoveryDecorations = false }: TreeSceneCompanionsProps) {
   const nibblerVisible = creatureState === 'watching' || creatureState === 'nibbling'
   const palette = lucyPalette[avatarId]
 
@@ -24,7 +25,7 @@ export function TreeSceneCompanions({ stage, avatarId = 'ice_princess', creature
       {stage >= 2 && <g className="melody-trail">
         <path d="M72 260 C112 232 135 246 158 219 C177 197 188 204 207 187" />
         <circle cx="78" cy="257" r="2" /><circle cx="126" cy="239" r="1.6" /><circle cx="174" cy="204" r="2" />
-        {stage >= 3 && <><text x="105" y="235">♪</text><text x="172" y="195">♫</text><text x="278" y="191">♪</text></>}
+        {stage >= 3 && (discoveryDecorations ? <g className="discovery-background-stars"><path d="M105 231 V239 M101 235 H109 M172 191 V199 M168 195 H176 M278 187 V195 M274 191 H282" /></g> : <><text x="105" y="235">♪</text><text x="172" y="195">♫</text><text x="278" y="191">♪</text></>)}
       </g>}
 
       {stage >= 2 && <g className="treble-ornament" transform="translate(237 300)">

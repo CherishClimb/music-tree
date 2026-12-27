@@ -1,0 +1,28 @@
+/* Only the signed-in child surface suppresses the shared account header. */
+#root:has(.family-return) :is(.auth-account-bar, .cloud-status button) { display: none; }
+.family-links, .family-actions, .family-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+.family-links summary { cursor: pointer; padding: .8rem; }
+.family-links details { position: relative; }
+.family-links details button { position: absolute; right: 0; z-index: 4; width: max-content; background: white; }
+.family-links button, .family-actions button, .family-hold {
+  min-height: 44px;
+  padding: .65rem 1rem;
+  border-radius: 1.5rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: #245844;
+  border: 1px solid #91b9a2;
+  background: #f5fcf6;
+}
+.family-actions button { flex: 1 1 auto; }
+.family-links .family-tree, .family-actions .family-tree { background: #256548; color: white; }
+.family-actions button:disabled { opacity: .6; cursor: default; }
+.family-return { justify-content: flex-end; }
+.family-hold { font-size: .82rem; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.family-hold:active { background: #ceeada; }
