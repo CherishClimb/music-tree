@@ -55,4 +55,3 @@ export function glowLeaf(world: Element, id: string, colors: LeafShades, animate
     { filter: 'none', offset: 1 },
   ], { duration: GROWTH_TIMING.glow, easing: 'ease-out' })
 }
-
